@@ -120,3 +120,11 @@ make help
 - `onPartialUpdate()` 只在 `_isAwake && _partialUpdatesAllowed && _showSeconds` 时执行，且仅用 `dc.setClip()` 重绘秒数小块（裁剪区完全位于内层光晕圆内，用光晕底色填充后重绘秒数再 `dc.clearClip()`）。
 - 收到 `onPowerBudgetExceeded` 后必须停用局部更新。
 - 秒数默认关闭。
+
+## 项目内 Skills（Connect IQ / SDK 经验沉淀）
+
+`.opencode/skills/` 下沉淀了本工程用到的 Connect IQ SDK 经验，后续改动表盘或排查构建问题前先按需加载：
+
+- `.opencode/skills/garmin-connectiq-sdk/SKILL.md`：本机 SDK 路径与文档/示例/设备定义查找方法、`monkeyc`/`monkeydo`/模拟器构建流程、manifest 与设备 ID、Monkey C `-l 3` 严格类型检查要点。
+- `.opencode/skills/garmin-connectiq-watchface/SKILL.md`：表盘入口与委托、`onUpdate`/`onPartialUpdate` 生命周期与省电约束、设置项与多语言资源、圆形/矩形自适应布局约定与验证清单。
+- `.opencode/skills/garmin-connectiq-apis/SKILL.md`：Weather / ActivityMonitor / Activity / System / Gregorian 数据接口字段、空值与单位处理、天气状态码表、`Graphics.Dc` 绘制/字体/多边形/圆弧/裁剪 API。
