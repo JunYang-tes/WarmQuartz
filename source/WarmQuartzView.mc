@@ -831,12 +831,10 @@ class WarmQuartzView extends WatchUi.WatchFace {
         }
         var iconY = _mainRowY + pct(_mainRowH, 50);
 
-        if (deviceSettings.alarmCount > 0) {
-            drawAlarm(dc, _panelX + pct(_panelW, 80), iconY, iconSize, iconSize);
-        }
-        if (deviceSettings.notificationCount > 0) {
-            drawEmail(dc, _panelX + (_panelW * 873) / 1000, iconY, iconSize, iconSize);
-        }
+        var alarmColor = deviceSettings.alarmCount > 0 ? _inkColor : _ghostColor;
+        var messageColor = deviceSettings.notificationCount > 0 ? _inkColor : _ghostColor;
+        drawAlarm(dc, _panelX + pct(_panelW, 80), iconY, iconSize, iconSize, alarmColor);
+        drawEmail(dc, _panelX + (_panelW * 873) / 1000, iconY, iconSize, iconSize, messageColor);
     }
 
     // -------------------------------------------------------------- icon art
@@ -850,7 +848,8 @@ class WarmQuartzView extends WatchUi.WatchFace {
         x as Number,
         y as Number,
         w as Number,
-        h as Number
+        h as Number,
+        color as Number
     ) as Void {
         for (var c = 0; c < contours.size(); c++) {
             var contour = contours[c] as Array<Number>;
@@ -865,11 +864,11 @@ class WarmQuartzView extends WatchUi.WatchFace {
                 i += 2;
             }
             if (pts.size() >= 3) {
-                dc.setColor(fill == 1 ? _inkColor : _lcdBgColor, _lcdBgColor);
+                dc.setColor(fill == 1 ? color : _lcdBgColor, _lcdBgColor);
                 dc.fillPolygon(pts);
             }
         }
-        dc.setColor(_inkColor, _lcdBgColor);
+        dc.setColor(color, _lcdBgColor);
     }
 
     private function drawWeatherIcon(dc as Dc, kind as Number, x as Number, y as Number, s as Number) as Void {
@@ -889,51 +888,51 @@ class WarmQuartzView extends WatchUi.WatchFace {
     }
 
     private function drawWeatherSunny(dc as Dc, x as Number, y as Number, w as Number, h as Number) as Void {
-        drawIcon(dc, WarmQuartzIcons.weatherSunny(), x, y, w, h);
+        drawIcon(dc, WarmQuartzIcons.weatherSunny(), x, y, w, h, _inkColor);
     }
 
     private function drawWeatherPartly(dc as Dc, x as Number, y as Number, w as Number, h as Number) as Void {
-        drawIcon(dc, WarmQuartzIcons.weatherPartly(), x, y, w, h);
+        drawIcon(dc, WarmQuartzIcons.weatherPartly(), x, y, w, h, _inkColor);
     }
 
     private function drawWeatherCloudy(dc as Dc, x as Number, y as Number, w as Number, h as Number) as Void {
-        drawIcon(dc, WarmQuartzIcons.weatherCloudy(), x, y, w, h);
+        drawIcon(dc, WarmQuartzIcons.weatherCloudy(), x, y, w, h, _inkColor);
     }
 
     private function drawWeatherRainy(dc as Dc, x as Number, y as Number, w as Number, h as Number) as Void {
-        drawIcon(dc, WarmQuartzIcons.weatherRainy(), x, y, w, h);
+        drawIcon(dc, WarmQuartzIcons.weatherRainy(), x, y, w, h, _inkColor);
     }
 
     private function drawWeatherPouring(dc as Dc, x as Number, y as Number, w as Number, h as Number) as Void {
-        drawIcon(dc, WarmQuartzIcons.weatherPouring(), x, y, w, h);
+        drawIcon(dc, WarmQuartzIcons.weatherPouring(), x, y, w, h, _inkColor);
     }
 
     private function drawWeatherSnow(dc as Dc, x as Number, y as Number, w as Number, h as Number) as Void {
-        drawIcon(dc, WarmQuartzIcons.weatherSnow(), x, y, w, h);
+        drawIcon(dc, WarmQuartzIcons.weatherSnow(), x, y, w, h, _inkColor);
     }
 
     private function drawFlame(dc as Dc, x as Number, y as Number, s as Number) as Void {
-        drawIcon(dc, WarmQuartzIcons.flame(), x, y, s, s);
+        drawIcon(dc, WarmQuartzIcons.flame(), x, y, s, s, _inkColor);
     }
 
     private function drawSteps(dc as Dc, x as Number, y as Number, w as Number, h as Number) as Void {
-        drawIcon(dc, WarmQuartzIcons.steps(), x, y, w, h);
+        drawIcon(dc, WarmQuartzIcons.steps(), x, y, w, h, _inkColor);
     }
 
     private function drawStress(dc as Dc, x as Number, y as Number, w as Number, h as Number) as Void {
-        drawIcon(dc, WarmQuartzIcons.stress(), x, y, w, h);
+        drawIcon(dc, WarmQuartzIcons.stress(), x, y, w, h, _inkColor);
     }
 
     private function drawHeart(dc as Dc, x as Number, y as Number, w as Number, h as Number) as Void {
-        drawIcon(dc, WarmQuartzIcons.heart(), x, y, w, h);
+        drawIcon(dc, WarmQuartzIcons.heart(), x, y, w, h, _inkColor);
     }
 
-    private function drawAlarm(dc as Dc, x as Number, y as Number, w as Number, h as Number) as Void {
-        drawIcon(dc, WarmQuartzIcons.alarm(), x, y, w, h);
+    private function drawAlarm(dc as Dc, x as Number, y as Number, w as Number, h as Number, color as Number) as Void {
+        drawIcon(dc, WarmQuartzIcons.alarm(), x, y, w, h, color);
     }
 
-    private function drawEmail(dc as Dc, x as Number, y as Number, w as Number, h as Number) as Void {
-        drawIcon(dc, WarmQuartzIcons.email(), x, y, w, h);
+    private function drawEmail(dc as Dc, x as Number, y as Number, w as Number, h as Number, color as Number) as Void {
+        drawIcon(dc, WarmQuartzIcons.email(), x, y, w, h, color);
     }
 
     // ------------------------------------------------------------- wordmarks
