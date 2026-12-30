@@ -637,7 +637,7 @@ class WarmQuartzView extends WatchUi.WatchFace {
         dc.drawText(
             centerX,
             topY,
-            _tinyFont,
+            Graphics.FONT_XTINY,
             _weekdayText,
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER
         );
