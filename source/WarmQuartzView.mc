@@ -79,8 +79,8 @@ class WarmQuartzView extends WatchUi.WatchFace {
     private var _isAwake as Boolean = true;
     private var _partialUpdatesAllowed as Boolean = false;
 
-    // Extra-small bitmap font for the weekday label (smaller than FONT_XTINY).
-    private var _weekdayFont as Graphics.FontType = Graphics.FONT_XTINY;
+    // Extra-small bitmap font for weekday and AM/PM labels (smaller than FONT_XTINY).
+    private var _tinyFont as Graphics.FontType = Graphics.FONT_XTINY;
 
     // -------------------------------------------------------------- settings
     private var _showSeconds as Boolean = false;
@@ -92,7 +92,7 @@ class WarmQuartzView extends WatchUi.WatchFace {
     // Derived colors (recomputed whenever settings change).
     private var _lcdBgColor as Number = 0xEFE2B8;
     private var _inkColor as Number = 0x11100C;
-    private var _ghostColor as Number = 0xC9BA8E;
+    private var _ghostColor as Number = 0xAAA855;
     private var _ampmInactiveColor as Number = 0xC2B58C;
     private var _wordmarkColor as Number = 0xF5ECD6;
     private var _lowBatteryColor as Number = 0x9B2C1F;
@@ -116,7 +116,7 @@ class WarmQuartzView extends WatchUi.WatchFace {
         _radius = _minDim / 2;
 
         loadSettings();
-        _weekdayFont = WatchUi.loadResource(Rez.Fonts.Tiny) as WatchUi.FontResource;
+        _tinyFont = WatchUi.loadResource(Rez.Fonts.Tiny) as WatchUi.FontResource;
         computeLayout();
     }
 
@@ -155,7 +155,9 @@ class WarmQuartzView extends WatchUi.WatchFace {
         _bgColor = readNumber("BackgroundColor", 0x000000);
 
         _inkColor = _accentColor;
-        _ghostColor = blendColor(_inkColor, _lcdBgColor, 12);
+        // Keep the unlit segments warm (olive-yellow) rather than neutral
+        // grey, which reads as a pasted-on patch on the LCD palette.
+        _ghostColor = blendColor(_inkColor, _lcdBgColor, 34);
         _ampmInactiveColor = blendColor(_inkColor, _lcdBgColor, 35);
     }
 
@@ -465,7 +467,7 @@ class WarmQuartzView extends WatchUi.WatchFace {
         dc.drawText(
             centerX,
             topY,
-            _weekdayFont,
+            _tinyFont,
             weekday,
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER
         );
@@ -630,7 +632,7 @@ class WarmQuartzView extends WatchUi.WatchFace {
         }
 
         var isAm = clock.hour < 12;
-        var fontH = dc.getFontHeight(Graphics.FONT_XTINY);
+        var fontH = dc.getFontHeight(_tinyFont);
         var y1 = _ampmY + fontH / 2;
         var y2 = y1 + fontH;
 
@@ -638,7 +640,7 @@ class WarmQuartzView extends WatchUi.WatchFace {
         dc.drawText(
             _ampmX,
             y1,
-            Graphics.FONT_XTINY,
+            _tinyFont,
             "AM",
             Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER
         );
@@ -646,7 +648,7 @@ class WarmQuartzView extends WatchUi.WatchFace {
         dc.drawText(
             _ampmX,
             y2,
-            Graphics.FONT_XTINY,
+            _tinyFont,
             "PM",
             Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER
         );
