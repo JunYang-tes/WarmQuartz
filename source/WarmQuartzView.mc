@@ -400,7 +400,7 @@ class WarmQuartzView extends WatchUi.WatchFace {
         var textX = colX + pct(_colW, 47);
         var maxW = colX + _colW - pct(_colW, 4) - textX;
         var font = fitFont3(dc, tempText, maxW, Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY);
-        dc.setColor(_inkColor, _lcdBgColor);
+        dc.setColor(_inkColor, Graphics.COLOR_TRANSPARENT);
         dc.drawText(
             textX,
             _topRowY + pct(_topRowH, 48),
@@ -430,7 +430,7 @@ class WarmQuartzView extends WatchUi.WatchFace {
         var activeFont = fitFont3(dc, activeText, maxW, Graphics.FONT_XTINY, Graphics.FONT_XTINY, Graphics.FONT_XTINY);
         var totalFont = fitFont3(dc, totalText, maxW, Graphics.FONT_XTINY, Graphics.FONT_XTINY, Graphics.FONT_XTINY);
 
-        dc.setColor(_inkColor, _lcdBgColor);
+        dc.setColor(_inkColor, Graphics.COLOR_TRANSPARENT);
         dc.drawText(
             centerX,
             topY,
@@ -461,7 +461,7 @@ class WarmQuartzView extends WatchUi.WatchFace {
         var topY = _topRowY + pct(_topRowH, 25);
         var botY = _topRowY + pct(_topRowH, 76);
 
-        dc.setColor(_inkColor, _lcdBgColor);
+        dc.setColor(_inkColor, Graphics.COLOR_TRANSPARENT);
         dc.drawText(
             centerX,
             topY,
@@ -494,7 +494,7 @@ class WarmQuartzView extends WatchUi.WatchFace {
         var textX = colX + (_panelW * 98) / 1000;
         var maxW = colX + _colW - pct(_panelW, 1) - textX;
         var font = fitFont3(dc, text, maxW, Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY);
-        dc.setColor(_inkColor, _lcdBgColor);
+        dc.setColor(_inkColor, Graphics.COLOR_TRANSPARENT);
         dc.drawText(
             textX,
             _bottomRowY + _bottomRowH / 2,
@@ -518,7 +518,7 @@ class WarmQuartzView extends WatchUi.WatchFace {
         var textX = colX + (_panelW * 175) / 1000;
         var maxW = colX + _colW - pct(_panelW, 1) - textX;
         var font = fitFont3(dc, text, maxW, Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY);
-        dc.setColor(_inkColor, _lcdBgColor);
+        dc.setColor(_inkColor, Graphics.COLOR_TRANSPARENT);
         dc.drawText(
             textX,
             _bottomRowY + _bottomRowH / 2,
@@ -540,7 +540,7 @@ class WarmQuartzView extends WatchUi.WatchFace {
         var textX = colX + (_panelW * 155) / 1000;
         var maxW = colX + _colW - pct(_panelW, 1) - textX;
         var font = fitFont3(dc, text, maxW, Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY);
-        dc.setColor(_inkColor, _lcdBgColor);
+        dc.setColor(_inkColor, Graphics.COLOR_TRANSPARENT);
         dc.drawText(
             textX,
             _bottomRowY + _bottomRowH / 2,
@@ -634,7 +634,7 @@ class WarmQuartzView extends WatchUi.WatchFace {
         var y1 = _ampmY + fontH / 2;
         var y2 = y1 + fontH;
 
-        dc.setColor(isAm ? _inkColor : _ampmInactiveColor, _lcdBgColor);
+        dc.setColor(isAm ? _inkColor : _ampmInactiveColor, Graphics.COLOR_TRANSPARENT);
         dc.drawText(
             _ampmX,
             y1,
@@ -642,7 +642,7 @@ class WarmQuartzView extends WatchUi.WatchFace {
             "AM",
             Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER
         );
-        dc.setColor(isAm ? _ampmInactiveColor : _inkColor, _lcdBgColor);
+        dc.setColor(isAm ? _ampmInactiveColor : _inkColor, Graphics.COLOR_TRANSPARENT);
         dc.drawText(
             _ampmX,
             y2,
@@ -954,7 +954,7 @@ class WarmQuartzView extends WatchUi.WatchFace {
         total -= spacing;
 
         var x = centerX - total / 2;
-        dc.setColor(color, _bgColor);
+        dc.setColor(color, Graphics.COLOR_TRANSPARENT);
         for (var i = 0; i < count; i++) {
             var ch = text.substring(i, i + 1) as String;
             var chWidth = dc.getTextWidthInPixels(ch, font);
