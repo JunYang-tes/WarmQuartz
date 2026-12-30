@@ -1,5 +1,5 @@
 <!--
-    Aurora Face — Connect IQ watch face manifest
+    WarmQuartz — Connect IQ watch face manifest
     Docs: https://developer.garmin.com/connect-iq/reference-guides/manifest/
 -->
 <iq:manifest version="3" xmlns:iq="http://www.garmin.com/xml/connectiq">
@@ -7,7 +7,7 @@
         id="c35d364a0cc8423c93a9f161c0411abd"
         type="watchface"
         name="@Strings.AppName"
-        entry="AuroraApp"
+        entry="WarmQuartzApp"
         launcherIcon="@Drawables.LauncherIcon"
         minApiLevel="3.2.0">
 

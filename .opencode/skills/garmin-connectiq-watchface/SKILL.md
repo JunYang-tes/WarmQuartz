@@ -5,19 +5,19 @@ description: "Use when building or modifying a Connect IQ watch face: AppBase/Wa
 
 # Connect IQ watch face architecture
 
-This repo's watch face is `AuroraApp` (`source/AuroraApp.mc`) → `AuroraView`
-(`source/AuroraView.mc`, extends `WatchUi.WatchFace`) + optional `AuroraDelegate`
-(`source/AuroraDelegate.mc`, extends `WatchUi.WatchFaceDelegate`). Everything is
+This repo's watch face is `WarmQuartzApp` (`source/WarmQuartzApp.mc`) → `WarmQuartzView`
+(`source/WarmQuartzView.mc`, extends `WatchUi.WatchFace`) + optional `WarmQuartzDelegate`
+(`source/WarmQuartzDelegate.mc`, extends `WatchUi.WatchFaceDelegate`). Everything is
 drawn directly to `dc`; there is no layout XML.
 
 ## Entry point and delegate
 
 ```monkeyc
-class AuroraApp extends Application.AppBase {
+class WarmQuartzApp extends Application.AppBase {
     function getInitialView() as [Views] or [Views, InputDelegates] {
-        var view = new AuroraView();
+        var view = new WarmQuartzView();
         if (WatchUi has :WatchFaceDelegate) {
-            return [view, new AuroraDelegate(view)];
+            return [view, new WarmQuartzDelegate(view)];
         }
         return [view];
     }
@@ -30,7 +30,7 @@ class AuroraApp extends Application.AppBase {
 - `WatchFaceDelegate` exists since API 2.3.0; guard with
   `WatchUi has :WatchFaceDelegate` because older devices in the manifest may not
   have it.
-- `AuroraDelegate.onPowerBudgetExceeded(powerInfo as WatchFacePowerInfo)` must
+- `WarmQuartzDelegate.onPowerBudgetExceeded(powerInfo as WatchFacePowerInfo)` must
   call the view's `turnPartialUpdatesOff()`; the system then stops calling
   `onPartialUpdate()`.
 
@@ -69,7 +69,7 @@ class AuroraApp extends Application.AppBase {
 - `resources/settings/settings.xml`: grouped UI (`<group>`, `<setting>`,
   `<settingConfig type="boolean|list|...">`, `<listEntry value="...">`).
   Values can be `0xRRGGBB` numbers for colors.
-- `source/AuroraView.mc` `loadSettings()` reads via
+- `source/WarmQuartzView.mc` `loadSettings()` reads via
   `Application.Properties.getValue(key)` and checks `instanceof Boolean` /
   `instanceof Number` before casting, falling back to defaults.
 - `resources/strings/strings.xml` is the English base; add matching keys to

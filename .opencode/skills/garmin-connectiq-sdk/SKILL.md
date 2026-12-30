@@ -5,7 +5,7 @@ description: "Use when working with the Garmin Connect IQ SDK in this repo: loca
 
 # Garmin Connect IQ SDK (local toolchain)
 
-This repository is a Connect IQ watch face (`Aurora Face`, Monkey C). Use this
+This repository is a Connect IQ watch face (`WarmQuartz`, Monkey C). Use this
 skill before guessing at SDK paths, compiler flags, device capabilities, or
 Monkey C types.
 
@@ -74,10 +74,10 @@ make clean
   passed to `monkeyc`, so `make build` works without `fenix7` installed).
 - Direct invocation:
   ```bash
-  ~/.Garmin/ConnectIQ/Sdks/9.3.1/bin/monkeyc -f monkey.jungle -o bin/AuroraFace.prg \
+  ~/.Garmin/ConnectIQ/Sdks/9.3.1/bin/monkeyc -f monkey.jungle -o bin/WarmQuartz.prg \
     -y developer_key.der -l 3 -w [-d fr255] [-r]
   ~/.Garmin/ConnectIQ/Sdks/9.3.1/bin/simulator &
-  ~/.Garmin/ConnectIQ/Sdks/9.3.1/bin/monkeydo bin/AuroraFace.prg fr255
+  ~/.Garmin/ConnectIQ/Sdks/9.3.1/bin/monkeydo bin/WarmQuartz.prg fr255
   ```
   `monkeydo` only pushes to an already-running simulator; `scripts/run.sh`
   starts the simulator detached and waits for it. Never add `-d <device>` for a
@@ -115,7 +115,7 @@ make clean
 
 ## Manifest, products, resources
 
-- `manifest.xml`: `type="watchface"`, `entry="AuroraApp"`,
+- `manifest.xml`: `type="watchface"`, `entry="WarmQuartzApp"`,
   `minApiLevel="3.2.0"`, `<iq:products>` with `<iq:product id="..."/>`,
   `<iq:permissions/>` empty (watch faces need no permissions), and
   `<iq:languages>` for `zhs` / `zht`.

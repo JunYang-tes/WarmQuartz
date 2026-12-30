@@ -9,13 +9,13 @@ import Toybox.Time.Gregorian;
 import Toybox.WatchUi;
 import Toybox.Weather;
 
-// Aurora Face — retro LCD watch face.
+// WarmQuartz — retro LCD watch face.
 //
 // The whole face is drawn directly to the device context (no layout XML). A
 // cream LCD panel sits in the middle of a black dial, framed by GARMIN and
 // SPORTS wordmarks. Time is rendered with custom seven-segment polygons so it
 // looks like an old digital watch on every supported screen size.
-class AuroraView extends WatchUi.WatchFace {
+class WarmQuartzView extends WatchUi.WatchFace {
 
     // ---------------------------------------------------------------- layout
     private var _width as Number = 0;

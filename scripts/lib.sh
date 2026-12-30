@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Shared helpers for the Aurora Face build scripts.
+# Shared helpers for the WarmQuartz build scripts.
 
 set -euo pipefail
 

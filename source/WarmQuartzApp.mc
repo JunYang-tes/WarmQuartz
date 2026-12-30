@@ -2,11 +2,11 @@ import Toybox.Application;
 import Toybox.Lang;
 import Toybox.WatchUi;
 
-// Aurora Face — application entry point.
+// WarmQuartz — application entry point.
 //
 // A watch face app is an Application.AppBase subclass that returns the watch
 // face view (and optionally a delegate) from getInitialView().
-class AuroraApp extends Application.AppBase {
+class WarmQuartzApp extends Application.AppBase {
 
     function initialize() {
         AppBase.initialize();
@@ -29,16 +29,11 @@ class AuroraApp extends Application.AppBase {
     // Return the watch face view. On devices with WatchFaceDelegate support we
     // also return a delegate so we can react to partial-update power limits.
     function getInitialView() as [Views] or [Views, InputDelegates] {
-        var view = new AuroraView();
+        var view = new WarmQuartzView();
         if (WatchUi has :WatchFaceDelegate) {
-            var delegate = new AuroraDelegate(view);
+            var delegate = new WarmQuartzDelegate(view);
             return [view, delegate];
         }
         return [view];
     }
-}
-
-// Convenience accessor for settings values (used by the view).
-function getApp() as AuroraApp {
-    return Application.getApp() as AuroraApp;
 }

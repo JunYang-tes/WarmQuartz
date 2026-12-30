@@ -4,11 +4,11 @@ import Toybox.WatchUi;
 // partial-update power budget. When the budget is exceeded the system stops
 // calling onPartialUpdate(), so we stop drawing seconds entirely until the
 // next full update.
-class AuroraDelegate extends WatchUi.WatchFaceDelegate {
+class WarmQuartzDelegate extends WatchUi.WatchFaceDelegate {
 
-    private var _view as AuroraView;
+    private var _view as WarmQuartzView;
 
-    function initialize(view as AuroraView) {
+    function initialize(view as WarmQuartzView) {
         WatchFaceDelegate.initialize();
         _view = view;
     }

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build Aurora Face for a device and launch it in the Connect IQ simulator.
+# Build WarmQuartz for a device and launch it in the Connect IQ simulator.
 
 set -euo pipefail
 
@@ -7,7 +7,7 @@ set -euo pipefail
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 
 SDK_ARG=""
-OUT="bin/AuroraFace.prg"
+OUT="bin/WarmQuartz.prg"
 KEY="developer_key.der"
 TYPE_CHECK="3"
 RELEASE=0
@@ -23,7 +23,7 @@ Devices), otherwise monkeyc/monkeydo report an unknown device.
 
 Options:
   --sdk DIR          Connect IQ SDK directory (default: auto-detect)
-  --out FILE         Output .prg path (default: bin/AuroraFace.prg)
+  --out FILE         Output .prg path (default: bin/WarmQuartz.prg)
   --key FILE         Developer signing key (.der), created if missing
   --type-check N     Type checker level 0-3 (default: 3)
   --release          Build a release binary

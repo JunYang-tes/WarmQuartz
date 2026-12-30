@@ -1,6 +1,6 @@
 <resources>
     <strings>
-        <string id="AppName">Aurora Face</string>
+        <string id="AppName">WarmQuartz</string>
 
         <!-- Settings -->
         <string id="GroupDisplay">Display</string>
@@ -18,7 +18,7 @@
         <string id="BackgroundColorTitle">Background color</string>
 
         <string id="ColorInk">Ink</string>
-        <string id="ColorAurora">Aurora</string>
+        <string id="ColorTeal">Teal</string>
         <string id="ColorGlacier">Glacier</string>
         <string id="ColorViolet">Violet</string>
         <string id="ColorSunset">Sunset</string>
@@ -28,10 +28,5 @@
         <string id="ColorMidnight">Midnight</string>
         <string id="ColorCharcoal">Charcoal</string>
         <string id="ColorRed">Red</string>
-
-        <!-- On-screen labels (kept short for small screens) -->
-        <string id="LabelSteps">STEPS</string>
-        <string id="LabelHeartRate">HR</string>
-        <string id="LabelBattery">BAT</string>
     </strings>
 </resources>

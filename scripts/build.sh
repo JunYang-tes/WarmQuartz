@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build Aurora Face with the Connect IQ compiler (monkeyc).
+# Build WarmQuartz with the Connect IQ compiler (monkeyc).
 
 set -euo pipefail
 
@@ -8,7 +8,7 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 
 SDK_ARG=""
 DEVICE=""
-OUT="bin/AuroraFace.prg"
+OUT="bin/WarmQuartz.prg"
 KEY="developer_key.der"
 TYPE_CHECK="3"
 RELEASE=0
@@ -24,7 +24,7 @@ Options:
   --device ID        Target device id, e.g. fenix7 (requires device files in the SDK).
                      Without --device, monkeyc builds with the SDK default target
                      and performs full syntax/type checking.
-  --out FILE         Output .prg path (default: bin/AuroraFace.prg)
+  --out FILE         Output .prg path (default: bin/WarmQuartz.prg)
   --key FILE         Developer signing key (.der). Created if missing.
                      (default: developer_key.der)
   --type-check N     Type checker level: 0 off, 1 gradual, 2 informative, 3 strict

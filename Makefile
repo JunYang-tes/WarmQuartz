@@ -1,4 +1,4 @@
-# Aurora Face — Garmin Connect IQ watch face
+# WarmQuartz — Garmin Connect IQ watch face
 #
 # Common targets:
 #   make build                       syntax/type-check build (SDK default target)
@@ -8,14 +8,14 @@
 #   make build RELEASE=1 DEVICE=fenix7   release build for installation
 #   make clean                       remove bin/
 #
-# Useful variables: SDK=/path/to/sdk  OUT=bin/AuroraFace.prg  KEY=developer_key.der
+# Useful variables: SDK=/path/to/sdk  OUT=bin/WarmQuartz.prg  KEY=developer_key.der
 #                   TYPE_CHECK=3      DEVICE=fenix7            RELEASE=1
 
 SHELL := /bin/bash
 .DEFAULT_GOAL := build
 
 SDK ?=
-OUT ?= bin/AuroraFace.prg
+OUT ?= bin/WarmQuartz.prg
 KEY ?= developer_key.der
 DEVICE ?= fenix7
 TYPE_CHECK ?= 3
@@ -52,7 +52,7 @@ clean:
 	@./scripts/build.sh --clean
 
 help:
-	@echo "Aurora Face — make targets"
+	@echo "WarmQuartz — make targets"
 	@echo "  make build [DEVICE=<id>] [RELEASE=1]   Build the watch face"
 	@echo "  make key                               Create the developer key if missing"
 	@echo "  make run [DEVICE=<id>]                 Build for DEVICE and run in simulator"

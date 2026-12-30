@@ -1,6 +1,6 @@
 <resources>
     <strings>
-        <string id="AppName">極光錶盤</string>
+        <string id="AppName">WarmQuartz</string>
 
         <!-- Settings -->
         <string id="GroupDisplay">顯示</string>
@@ -18,7 +18,7 @@
         <string id="BackgroundColorTitle">背景顏色</string>
 
         <string id="ColorInk">墨色</string>
-        <string id="ColorAurora">極光</string>
+        <string id="ColorTeal">青綠</string>
         <string id="ColorGlacier">冰川</string>
         <string id="ColorViolet">紫羅蘭</string>
         <string id="ColorSunset">日落</string>
@@ -28,10 +28,5 @@
         <string id="ColorMidnight">午夜藍</string>
         <string id="ColorCharcoal">炭灰</string>
         <string id="ColorRed">紅色</string>
-
-        <!-- On-screen labels -->
-        <string id="LabelSteps">步數</string>
-        <string id="LabelHeartRate">心率</string>
-        <string id="LabelBattery">電量</string>
     </strings>
 </resources>
