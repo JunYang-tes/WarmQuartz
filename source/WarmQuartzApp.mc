@@ -8,6 +8,8 @@ import Toybox.WatchUi;
 // face view (and optionally a delegate) from getInitialView().
 class WarmQuartzApp extends Application.AppBase {
 
+    private var _view as WarmQuartzView? = null;
+
     function initialize() {
         AppBase.initialize();
     }
@@ -23,6 +25,9 @@ class WarmQuartzApp extends Application.AppBase {
     // Called when the user changes a setting. Redraw immediately so changes
     // are visible without waiting for the next minute tick.
     function onSettingsChanged() as Void {
+        if (_view != null) {
+            (_view as WarmQuartzView).reloadSettings();
+        }
         WatchUi.requestUpdate();
     }
 
@@ -30,6 +35,7 @@ class WarmQuartzApp extends Application.AppBase {
     // also return a delegate so we can react to partial-update power limits.
     function getInitialView() as [Views] or [Views, InputDelegates] {
         var view = new WarmQuartzView();
+        _view = view;
         if (WatchUi has :WatchFaceDelegate) {
             var delegate = new WarmQuartzDelegate(view);
             return [view, delegate];

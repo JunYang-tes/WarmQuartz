@@ -81,6 +81,31 @@ class WarmQuartzView extends WatchUi.WatchFace {
 
     // Extra-small bitmap font for weekday and AM/PM labels (smaller than FONT_XTINY).
     private var _tinyFont as Graphics.FontType = Graphics.FONT_XTINY;
+    private var _tinyFontH as Number = 12;
+
+    // Static layer cache: background, bezel, LCD panel and grid.
+    private var _staticBitmap as Graphics.BufferedBitmap? = null;
+    private var _staticCacheValid as Boolean = false;
+    private var _wordmarkReady as Boolean = false;
+    private var _wordmarkTopXs as Array<Number> = [];
+    private var _wordmarkBottomXs as Array<Number> = [];
+
+    // Precomputed seven-segment polygons (4 time digits + 2 second digits).
+    private var _mainSegments as Array<Array<Graphics.Point2D>> = [];
+    private var _secSegments as Array<Array<Graphics.Point2D>> = [];
+    private var _digitMasks as Array<Number> = [63, 6, 91, 79, 102, 109, 125, 7, 127, 111];
+
+    // Cached device, date and weather data.
+    private var _is24Hour as Boolean = true;
+    private var _useFahrenheit as Boolean = false;
+    private var _hasAlarm as Boolean = false;
+    private var _hasNotification as Boolean = false;
+    private var _dateMinuteStamp as Number = -1;
+    private var _weekdayText as String = "";
+    private var _dateText as String = "";
+    private var _weatherText as String = "--";
+    private var _weatherKind as Number = 2;
+    private var _weatherNextUpdate as Number = 0;
 
     // -------------------------------------------------------------- settings
     private var _showSeconds as Boolean = false;
@@ -115,16 +140,27 @@ class WarmQuartzView extends WatchUi.WatchFace {
         _minDim = _width < _height ? _width : _height;
         _radius = _minDim / 2;
 
-        loadSettings();
         _tinyFont = WatchUi.loadResource(Rez.Fonts.Tiny) as WatchUi.FontResource;
-        computeLayout();
+        _tinyFontH = dc.getFontHeight(_tinyFont);
+        reloadSettings();
+        computeWordmarkPositions(dc);
     }
 
     // Called when the watch face is shown.
     function onShow() as Void {
+        reloadSettings();
+        _isAwake = true;
+    }
+
+    // Called by the app when the user changes a setting, and from onShow/onLayout.
+    function reloadSettings() as Void {
         loadSettings();
         computeLayout();
-        _isAwake = true;
+        _weatherNextUpdate = 0;
+        // The static bitmap palette and geometry depend on settings, so
+        // discard the old buffer and recreate it with the new colors.
+        _staticBitmap = null;
+        _staticCacheValid = false;
     }
 
     // Called when the watch enters low-power (sleep) mode.
@@ -249,27 +285,166 @@ class WarmQuartzView extends WatchUi.WatchFace {
         _secondsClipY = _secY - 2;
         _secondsClipW = _secPitch + _secW + 4;
         _secondsClipH = _secH + 4;
+
+        buildSegmentCache();
+    }
+
+    // Precompute all segment polygons once per layout change so drawing a
+    // digit is only a handful of fillPolygon calls with no float math or
+    // temporary point arrays.
+    private function buildSegmentCache() as Void {
+        _mainSegments = [];
+        var x0 = _timeStartX;
+        var x1 = x0 + _pitch;
+        var x2 = x1 + _pitch + _extraGap;
+        var x3 = x2 + _pitch;
+        addDigitSegments(_mainSegments, x0, _timeY, _digitW, _digitH, _digitT);
+        addDigitSegments(_mainSegments, x1, _timeY, _digitW, _digitH, _digitT);
+        addDigitSegments(_mainSegments, x2, _timeY, _digitW, _digitH, _digitT);
+        addDigitSegments(_mainSegments, x3, _timeY, _digitW, _digitH, _digitT);
+
+        _secSegments = [];
+        addDigitSegments(_secSegments, _secStartX, _secY, _secW, _secH, _secT);
+        addDigitSegments(_secSegments, _secStartX + _secPitch, _secY, _secW, _secH, _secT);
+    }
+
+    private function addDigitSegments(
+        target as Array<Array<Graphics.Point2D>>,
+        x as Number,
+        y as Number,
+        w as Number,
+        h as Number,
+        t as Number
+    ) as Void {
+        for (var segment = 0; segment < 7; segment++) {
+            target.add(buildSegmentPolygon(segment, x, y, w, h, t));
+        }
+    }
+
+    private function buildSegmentPolygon(
+        segment as Number,
+        x as Number,
+        y as Number,
+        w as Number,
+        h as Number,
+        t as Number
+    ) as Array<Graphics.Point2D> {
+        var wf = w.toFloat();
+        var hf = h.toFloat();
+        var tf = t.toFloat();
+        var g = maxFloat(1.5, tf * 0.14);
+        var halfH = hf / 2.0;
+        var halfT = tf / 2.0;
+        var barSlide = tf * 0.3;
+        var sideSlide = tf * 0.22;
+        var leftTip = halfT + g;
+        var rightTip = wf - halfT - g;
+        var topTip = halfT + g;
+        var ox = x.toFloat();
+        var oy = y.toFloat();
+
+        var pts = [] as Array<Graphics.Point2D>;
+        if (segment == 0) {
+            // A — top horizontal
+            pts.add([ox + leftTip - barSlide, oy + halfT - barSlide]);
+            pts.add([ox + tf + g - 2.0 * barSlide, oy]);
+            pts.add([ox + wf - tf - g + 2.0 * barSlide, oy]);
+            pts.add([ox + rightTip + barSlide, oy + halfT - barSlide]);
+            pts.add([ox + wf - tf - g, oy + tf]);
+            pts.add([ox + tf + g, oy + tf]);
+        } else if (segment == 1) {
+            // B — upper right vertical
+            pts.add([ox + wf - halfT + sideSlide, oy + topTip - sideSlide]);
+            pts.add([ox + wf, oy + tf + g - 2.0 * sideSlide]);
+            pts.add([ox + wf, oy + halfH - g - halfT + 2.0 * sideSlide]);
+            pts.add([ox + wf - halfT + sideSlide, oy + halfH - g + sideSlide]);
+            pts.add([ox + wf - tf, oy + halfH - g - halfT]);
+            pts.add([ox + wf - tf, oy + tf + g]);
+        } else if (segment == 2) {
+            // C — lower right vertical
+            pts.add([ox + wf - halfT + sideSlide, oy + halfH + g - sideSlide]);
+            pts.add([ox + wf, oy + halfH + g + halfT - 2.0 * sideSlide]);
+            pts.add([ox + wf, oy + hf - tf - g + 2.0 * sideSlide]);
+            pts.add([ox + wf - halfT + sideSlide, oy + hf - halfT - g + sideSlide]);
+            pts.add([ox + wf - tf, oy + hf - tf - g]);
+            pts.add([ox + wf - tf, oy + halfH + g + halfT]);
+        } else if (segment == 3) {
+            // D — bottom horizontal
+            pts.add([ox + leftTip - barSlide, oy + hf - halfT + barSlide]);
+            pts.add([ox + tf + g, oy + hf - tf]);
+            pts.add([ox + wf - tf - g, oy + hf - tf]);
+            pts.add([ox + rightTip + barSlide, oy + hf - halfT + barSlide]);
+            pts.add([ox + wf - tf - g + 2.0 * barSlide, oy + hf]);
+            pts.add([ox + tf + g - 2.0 * barSlide, oy + hf]);
+        } else if (segment == 4) {
+            // E — lower left vertical
+            pts.add([ox + halfT - sideSlide, oy + halfH + g - sideSlide]);
+            pts.add([ox + tf, oy + halfH + g + halfT]);
+            pts.add([ox + tf, oy + hf - tf - g]);
+            pts.add([ox + halfT - sideSlide, oy + hf - halfT - g + sideSlide]);
+            pts.add([ox, oy + hf - tf - g + 2.0 * sideSlide]);
+            pts.add([ox, oy + halfH + g + halfT - 2.0 * sideSlide]);
+        } else if (segment == 5) {
+            // F — upper left vertical
+            pts.add([ox + halfT - sideSlide, oy + topTip - sideSlide]);
+            pts.add([ox + tf, oy + tf + g]);
+            pts.add([ox + tf, oy + halfH - g - halfT]);
+            pts.add([ox + halfT - sideSlide, oy + halfH - g + sideSlide]);
+            pts.add([ox, oy + halfH - g - halfT + 2.0 * sideSlide]);
+            pts.add([ox, oy + tf + g - 2.0 * sideSlide]);
+        } else {
+            // G — middle horizontal
+            pts.add([ox + leftTip, oy + halfH]);
+            pts.add([ox + tf + g, oy + halfH - halfT]);
+            pts.add([ox + wf - tf - g, oy + halfH - halfT]);
+            pts.add([ox + rightTip, oy + halfH]);
+            pts.add([ox + wf - tf - g, oy + halfH + halfT]);
+            pts.add([ox + tf + g, oy + halfH + halfT]);
+        }
+        return pts;
     }
 
     // ---------------------------------------------------------------- drawing
 
-    // Full redraw: invoked once per minute in low-power mode, and whenever the
-    // system requests a repaint.
-    function onUpdate(dc as Dc) as Void {
-        loadSettings();
-        computeLayout();
+    // Draws the static background either from the cached buffer or directly
+    // when the device has no graphics memory for an offscreen bitmap.
+    private function ensureStaticLayer() as Void {
+        if (_staticCacheValid || _width <= 0 || _height <= 0) {
+            return;
+        }
+        if (_staticBitmap == null) {
+            _staticBitmap = createStaticBitmap();
+        }
+        if (_staticBitmap == null) {
+            return;
+        }
+        var bitmap = _staticBitmap as Graphics.BufferedBitmap;
+        drawStaticLayer(bitmap.getDc());
+        _staticCacheValid = true;
+    }
 
-        var clock = System.getClockTime();
-        var now = Time.now();
-        var weekdayInfo = Gregorian.info(now, Time.FORMAT_MEDIUM);
-        var dateInfo = Gregorian.info(now, Time.FORMAT_SHORT);
+    private function createStaticBitmap() as Graphics.BufferedBitmap? {
+        if ((Graphics has :ResourceReference) && (Graphics has :createBufferedBitmap)
+            && (Graphics.ResourceReference has :get)) {
+            return Graphics.createBufferedBitmap({
+                :width => _width,
+                :height => _height,
+                :palette => [_bgColor, 0x0C0C0B, 0x2F2C25, _lcdBgColor, _inkColor]
+            }).get() as Graphics.BufferedBitmap;
+        }
+        if (Graphics has :BufferedBitmap) {
+            return new Graphics.BufferedBitmap({
+                :width => _width,
+                :height => _height,
+                :palette => [_bgColor, 0x0C0C0B, 0x2F2C25, _lcdBgColor, _inkColor]
+            });
+        }
+        return null;
+    }
 
+    private function drawStaticLayer(dc as Dc) as Void {
         dc.setColor(_bgColor, _bgColor);
         dc.clear();
-
-        // GARMIN / SPORTS wordmarks around the LCD panel.
-        drawSpacedText(dc, _cx, _wordmarkTopY, Graphics.FONT_SMALL, "GARMIN", _wordmarkColor);
-        drawSpacedText(dc, _cx, _wordmarkBottomY, Graphics.FONT_SMALL, "SPORTS", _wordmarkColor);
 
         // Dark bezel around the cream LCD panel.
         var bezelPad = maxInt(1, pct(_panelW, 1));
@@ -299,10 +474,34 @@ class WarmQuartzView extends WatchUi.WatchFace {
         dc.drawRoundedRectangle(_panelX, _panelY, _panelW, _panelH, _panelRadius);
 
         drawPanelGrid(dc);
+    }
+
+    // Full redraw: invoked once per minute in low-power mode, and whenever the
+    // system requests a repaint.
+    function onUpdate(dc as Dc) as Void {
+        refreshDeviceSettings();
+
+        ensureStaticLayer();
+        if (_staticCacheValid && _staticBitmap != null) {
+            dc.drawBitmap(0, 0, _staticBitmap as Graphics.BufferedBitmap);
+        } else {
+            drawStaticLayer(dc);
+        }
+        drawWordmarks(dc);
+
+        var clock = System.getClockTime();
+        var now = Time.now();
+        var nowValue = now.value();
+        updateDateCache(now);
+        if (nowValue >= _weatherNextUpdate) {
+            refreshWeather(nowValue);
+        }
+        var monitorInfo = ActivityMonitor.getInfo();
+        var activityInfo = Activity.getActivityInfo();
 
         drawWeatherCell(dc);
-        drawCaloriesCell(dc);
-        drawDateCell(dc, weekdayInfo, dateInfo);
+        drawCaloriesCell(dc, monitorInfo, activityInfo);
+        drawDateCell(dc);
 
         drawTime(dc, clock);
         drawColon(dc);
@@ -316,9 +515,9 @@ class WarmQuartzView extends WatchUi.WatchFace {
         drawStatusIcons(dc);
 
         if (_showStats) {
-            drawStepsCell(dc);
-            drawStressCell(dc);
-            drawHeartRateCell(dc);
+            drawStepsCell(dc, monitorInfo);
+            drawStressCell(dc, monitorInfo);
+            drawHeartRateCell(dc, activityInfo);
         }
     }
 
@@ -376,28 +575,9 @@ class WarmQuartzView extends WatchUi.WatchFace {
         }
         var iconX = colX + pct(_panelW, 5);
         var iconY = _topRowY + (_topRowH - iconSize) / 2;
+        var tempText = _weatherText;
 
-        var tempText = "--";
-        var kind = 2;
-
-        var conditions = Weather.getCurrentConditions();
-        if (conditions != null) {
-            var tempValue = conditions.temperature;
-            if (tempValue != null) {
-                var temp = (tempValue as Numeric).toFloat();
-                var deviceSettings = System.getDeviceSettings();
-                if (deviceSettings.temperatureUnits == System.UNIT_STATUTE) {
-                    temp = temp * 9.0 / 5.0 + 32.0;
-                }
-                tempText = roundFloat(temp).toString() + "°";
-            }
-            var conditionValue = conditions.condition;
-            if (conditionValue != null) {
-                kind = weatherKind(conditionValue as Number);
-            }
-        }
-
-        drawWeatherIcon(dc, kind, iconX, iconY, iconSize);
+        drawWeatherIcon(dc, _weatherKind, iconX, iconY, iconSize);
 
         var textX = colX + pct(_colW, 47);
         var maxW = colX + _colW - pct(_colW, 4) - textX;
@@ -412,7 +592,11 @@ class WarmQuartzView extends WatchUi.WatchFace {
         );
     }
 
-    private function drawCaloriesCell(dc as Dc) as Void {
+    private function drawCaloriesCell(
+        dc as Dc,
+        monitorInfo as ActivityMonitor.Info,
+        activityInfo as Activity.Info
+    ) as Void {
         var colX = _panelX + _colW;
         var iconSize = pct(_panelW, 10);
         if (iconSize < 10) {
@@ -422,44 +606,32 @@ class WarmQuartzView extends WatchUi.WatchFace {
         var iconY = _topRowY + pct(_topRowH, 16);
         drawFlame(dc, iconX, iconY, iconSize);
 
-        var activeText = formatCalories(getActiveCalories());
-        var totalText = formatCalories(getTotalCalories());
+        var activeText = formatCalories(getActiveCalories(activityInfo));
+        var totalText = formatCalories(getTotalCalories(monitorInfo));
         var centerX = _panelX + (_panelW * 538) / 1000;
-        var maxW = (_panelW * 180) / 1000;
         var topY = _topRowY + pct(_topRowH, 25);
         var botY = _topRowY + pct(_topRowH, 76);
-
-        var activeFont = fitFont3(dc, activeText, maxW, Graphics.FONT_XTINY, Graphics.FONT_XTINY, Graphics.FONT_XTINY);
-        var totalFont = fitFont3(dc, totalText, maxW, Graphics.FONT_XTINY, Graphics.FONT_XTINY, Graphics.FONT_XTINY);
 
         dc.setColor(_inkColor, Graphics.COLOR_TRANSPARENT);
         dc.drawText(
             centerX,
             topY,
-            activeFont,
+            Graphics.FONT_XTINY,
             activeText,
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER
         );
         dc.drawText(
             centerX,
             botY,
-            totalFont,
+            Graphics.FONT_XTINY,
             totalText,
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER
         );
     }
 
-    private function drawDateCell(dc as Dc, weekdayInfo as Gregorian.Info, dateInfo as Gregorian.Info) as Void {
+    private function drawDateCell(dc as Dc) as Void {
         var colX = _panelX + 2 * _colW;
         var centerX = colX + _colW / 2;
-
-        var weekday = (weekdayInfo.day_of_week as String).toUpper();
-        var month = dateInfo.month as Number;
-        var day = dateInfo.day as Number;
-        var dateText = month.format("%02d") + "-" + day.format("%02d");
-
-        var maxW = pct(_colW, 88);
-        var dateFont = fitFont3(dc, dateText, maxW, Graphics.FONT_XTINY, Graphics.FONT_XTINY, Graphics.FONT_XTINY);
         var topY = _topRowY + pct(_topRowH, 25);
         var botY = _topRowY + pct(_topRowH, 76);
 
@@ -468,21 +640,21 @@ class WarmQuartzView extends WatchUi.WatchFace {
             centerX,
             topY,
             _tinyFont,
-            weekday,
+            _weekdayText,
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER
         );
         dc.drawText(
             centerX,
             botY,
-            dateFont,
-            dateText,
+            Graphics.FONT_XTINY,
+            _dateText,
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER
         );
     }
 
     // -------------------------------------------------------- bottom row cells
 
-    private function drawStepsCell(dc as Dc) as Void {
+    private function drawStepsCell(dc as Dc, monitorInfo as ActivityMonitor.Info) as Void {
         var colX = _panelX;
         var iconSize = (_panelW * 96) / 1000;
         if (iconSize < 10) {
@@ -492,7 +664,7 @@ class WarmQuartzView extends WatchUi.WatchFace {
         var iconY = _bottomRowY + pct(_bottomRowH, 15);
         drawSteps(dc, iconX, iconY, iconSize, iconSize);
 
-        var text = getStepCount().toString();
+        var text = getStepCount(monitorInfo).toString();
         var textX = colX + (_panelW * 98) / 1000;
         var maxW = colX + _colW - pct(_panelW, 1) - textX;
         var font = fitFont3(dc, text, maxW, Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY);
@@ -506,7 +678,7 @@ class WarmQuartzView extends WatchUi.WatchFace {
         );
     }
 
-    private function drawStressCell(dc as Dc) as Void {
+    private function drawStressCell(dc as Dc, monitorInfo as ActivityMonitor.Info) as Void {
         var colX = _panelX + _colW;
         var iconSize = (_panelW * 113) / 1000;
         if (iconSize < 10) {
@@ -516,7 +688,7 @@ class WarmQuartzView extends WatchUi.WatchFace {
         var iconY = _bottomRowY + pct(_bottomRowH, 12);
         drawStress(dc, iconX, iconY, iconSize, iconSize);
 
-        var text = getStressText();
+        var text = getStressText(monitorInfo);
         var textX = colX + (_panelW * 175) / 1000;
         var maxW = colX + _colW - pct(_panelW, 1) - textX;
         var font = fitFont3(dc, text, maxW, Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY);
@@ -530,7 +702,7 @@ class WarmQuartzView extends WatchUi.WatchFace {
         );
     }
 
-    private function drawHeartRateCell(dc as Dc) as Void {
+    private function drawHeartRateCell(dc as Dc, activityInfo as Activity.Info) as Void {
         var colX = _panelX + 2 * _colW;
         var iconW = (_panelW * 91) / 1000;
         var iconH = (iconW * 36) / 48;
@@ -538,7 +710,7 @@ class WarmQuartzView extends WatchUi.WatchFace {
         var iconY = _bottomRowY + pct(_bottomRowH, 23);
         drawHeart(dc, iconX, iconY, iconW, iconH);
 
-        var text = formatHeartRate();
+        var text = formatHeartRate(activityInfo);
         var textX = colX + (_panelW * 155) / 1000;
         var maxW = colX + _colW - pct(_panelW, 1) - textX;
         var font = fitFont3(dc, text, maxW, Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY);
@@ -557,15 +729,12 @@ class WarmQuartzView extends WatchUi.WatchFace {
     private function drawTime(dc as Dc, clock as System.ClockTime) as Void {
         var hour = clock.hour;
         var minute = clock.min;
-        var is24Hour = true;
+        var is24Hour = _is24Hour;
 
         if (_timeFormat == 2) {
             is24Hour = false;
         } else if (_timeFormat == 1) {
             is24Hour = true;
-        } else {
-            var settings = System.getDeviceSettings();
-            is24Hour = settings.is24Hour;
         }
 
         var d0 = 0;
@@ -589,15 +758,10 @@ class WarmQuartzView extends WatchUi.WatchFace {
             d1 = hour12 % 10;
         }
 
-        var x0 = _timeStartX;
-        var x1 = x0 + _pitch;
-        var x2 = x1 + _pitch + _extraGap;
-        var x3 = x2 + _pitch;
-
-        drawDigit(dc, x0, _timeY, _digitW, _digitH, _digitT, d0);
-        drawDigit(dc, x1, _timeY, _digitW, _digitH, _digitT, d1);
-        drawDigit(dc, x2, _timeY, _digitW, _digitH, _digitT, d2);
-        drawDigit(dc, x3, _timeY, _digitW, _digitH, _digitT, d3);
+        drawDigit(dc, _mainSegments, 0, d0);
+        drawDigit(dc, _mainSegments, 1, d1);
+        drawDigit(dc, _mainSegments, 2, d2);
+        drawDigit(dc, _mainSegments, 3, d3);
     }
 
     private function drawColon(dc as Dc) as Void {
@@ -612,29 +776,24 @@ class WarmQuartzView extends WatchUi.WatchFace {
 
     private function drawSeconds(dc as Dc, clock as System.ClockTime) as Void {
         var sec = clock.sec;
-        var d0 = sec / 10;
-        var d1 = sec % 10;
-        drawDigit(dc, _secStartX, _secY, _secW, _secH, _secT, d0);
-        drawDigit(dc, _secStartX + _secPitch, _secY, _secW, _secH, _secT, d1);
+        drawDigit(dc, _secSegments, 0, sec / 10);
+        drawDigit(dc, _secSegments, 1, sec % 10);
     }
 
     private function drawAmPm(dc as Dc, clock as System.ClockTime) as Void {
-        var is24Hour = true;
+        var is24Hour = _is24Hour;
         if (_timeFormat == 2) {
             is24Hour = false;
         } else if (_timeFormat == 1) {
             is24Hour = true;
-        } else {
-            is24Hour = System.getDeviceSettings().is24Hour;
         }
         if (is24Hour) {
             return;
         }
 
         var isAm = clock.hour < 12;
-        var fontH = dc.getFontHeight(_tinyFont);
-        var y1 = _ampmY + fontH / 2;
-        var y2 = y1 + fontH;
+        var y1 = _ampmY + _tinyFontH / 2;
+        var y2 = y1 + _tinyFontH;
 
         dc.setColor(isAm ? _inkColor : _ampmInactiveColor, Graphics.COLOR_TRANSPARENT);
         dc.drawText(
@@ -657,123 +816,30 @@ class WarmQuartzView extends WatchUi.WatchFace {
     // Draws one seven-segment digit (or nothing for digit < 0).
     private function drawDigit(
         dc as Dc,
-        x as Number,
-        y as Number,
-        w as Number,
-        h as Number,
-        t as Number,
+        segments as Array<Array<Graphics.Point2D>>,
+        slot as Number,
         digit as Number
     ) as Void {
         if (digit < 0 || digit > 9) {
             return;
         }
 
-        var masks = [63, 6, 91, 79, 102, 109, 125, 7, 127, 111];
-        var mask = masks[digit];
+        var mask = _digitMasks[digit] as Number;
+        var base = slot * 7;
 
+        // Draw unlit segments first, then lit ones, so each digit only needs
+        // two color changes instead of one per segment.
+        dc.setColor(_ghostColor, _lcdBgColor);
         for (var segment = 0; segment < 7; segment++) {
-            var on = (mask & (1 << segment)) != 0;
-            dc.setColor(on ? _inkColor : _ghostColor, _lcdBgColor);
-            drawSegment(dc, segment, x, y, w, h, t);
+            if ((mask & (1 << segment)) == 0) {
+                dc.fillPolygon(segments[base + segment]);
+            }
         }
-    }
-
-    // One flared trapezoid segment. Coordinates mirror the design's SVG
-    // polygon generator, with segment index 0=A (top) ... 6=G (middle).
-    private function drawSegment(
-        dc as Dc,
-        segment as Number,
-        x as Number,
-        y as Number,
-        w as Number,
-        h as Number,
-        t as Number
-    ) as Void {
-        var wf = w.toFloat();
-        var hf = h.toFloat();
-        var tf = t.toFloat();
-        var g = maxFloat(1.5, tf * 0.14);
-        var halfH = hf / 2.0;
-        var halfT = tf / 2.0;
-        var barSlide = tf * 0.3;
-        var sideSlide = tf * 0.22;
-        var leftTip = halfT + g;
-        var rightTip = wf - halfT - g;
-        var topTip = halfT + g;
-
-        var ox = x.toFloat();
-        var oy = y.toFloat();
-
-        if (segment == 0) {
-            // A — top horizontal
-            dc.fillPolygon([
-                [ox + leftTip - barSlide, oy + halfT - barSlide],
-                [ox + tf + g - 2.0 * barSlide, oy],
-                [ox + wf - tf - g + 2.0 * barSlide, oy],
-                [ox + rightTip + barSlide, oy + halfT - barSlide],
-                [ox + wf - tf - g, oy + tf],
-                [ox + tf + g, oy + tf]
-            ]);
-        } else if (segment == 1) {
-            // B — upper right vertical
-            dc.fillPolygon([
-                [ox + wf - halfT + sideSlide, oy + topTip - sideSlide],
-                [ox + wf, oy + tf + g - 2.0 * sideSlide],
-                [ox + wf, oy + halfH - g - halfT + 2.0 * sideSlide],
-                [ox + wf - halfT + sideSlide, oy + halfH - g + sideSlide],
-                [ox + wf - tf, oy + halfH - g - halfT],
-                [ox + wf - tf, oy + tf + g]
-            ]);
-        } else if (segment == 2) {
-            // C — lower right vertical
-            dc.fillPolygon([
-                [ox + wf - halfT + sideSlide, oy + halfH + g - sideSlide],
-                [ox + wf, oy + halfH + g + halfT - 2.0 * sideSlide],
-                [ox + wf, oy + hf - tf - g + 2.0 * sideSlide],
-                [ox + wf - halfT + sideSlide, oy + hf - halfT - g + sideSlide],
-                [ox + wf - tf, oy + hf - tf - g],
-                [ox + wf - tf, oy + halfH + g + halfT]
-            ]);
-        } else if (segment == 3) {
-            // D — bottom horizontal
-            dc.fillPolygon([
-                [ox + leftTip - barSlide, oy + hf - halfT + barSlide],
-                [ox + tf + g, oy + hf - tf],
-                [ox + wf - tf - g, oy + hf - tf],
-                [ox + rightTip + barSlide, oy + hf - halfT + barSlide],
-                [ox + wf - tf - g + 2.0 * barSlide, oy + hf],
-                [ox + tf + g - 2.0 * barSlide, oy + hf]
-            ]);
-        } else if (segment == 4) {
-            // E — lower left vertical
-            dc.fillPolygon([
-                [ox + halfT - sideSlide, oy + halfH + g - sideSlide],
-                [ox + tf, oy + halfH + g + halfT],
-                [ox + tf, oy + hf - tf - g],
-                [ox + halfT - sideSlide, oy + hf - halfT - g + sideSlide],
-                [ox, oy + hf - tf - g + 2.0 * sideSlide],
-                [ox, oy + halfH + g + halfT - 2.0 * sideSlide]
-            ]);
-        } else if (segment == 5) {
-            // F — upper left vertical
-            dc.fillPolygon([
-                [ox + halfT - sideSlide, oy + topTip - sideSlide],
-                [ox + tf, oy + tf + g],
-                [ox + tf, oy + halfH - g - halfT],
-                [ox + halfT - sideSlide, oy + halfH - g + sideSlide],
-                [ox, oy + halfH - g - halfT + 2.0 * sideSlide],
-                [ox, oy + tf + g - 2.0 * sideSlide]
-            ]);
-        } else {
-            // G — middle horizontal
-            dc.fillPolygon([
-                [ox + leftTip, oy + halfH],
-                [ox + tf + g, oy + halfH - halfT],
-                [ox + wf - tf - g, oy + halfH - halfT],
-                [ox + rightTip, oy + halfH],
-                [ox + wf - tf - g, oy + halfH + halfT],
-                [ox + tf + g, oy + halfH + halfT]
-            ]);
+        dc.setColor(_inkColor, _lcdBgColor);
+        for (var segment = 0; segment < 7; segment++) {
+            if ((mask & (1 << segment)) != 0) {
+                dc.fillPolygon(segments[base + segment]);
+            }
         }
     }
 
@@ -824,15 +890,14 @@ class WarmQuartzView extends WatchUi.WatchFace {
     }
 
     private function drawStatusIcons(dc as Dc) as Void {
-        var deviceSettings = System.getDeviceSettings();
         var iconSize = pct(_panelW, 6);
         if (iconSize < 8) {
             iconSize = 8;
         }
         var iconY = _mainRowY + pct(_mainRowH, 50);
 
-        var alarmColor = deviceSettings.alarmCount > 0 ? _inkColor : _ghostColor;
-        var messageColor = deviceSettings.notificationCount > 0 ? _inkColor : _ghostColor;
+        var alarmColor = _hasAlarm ? _inkColor : _ghostColor;
+        var messageColor = _hasNotification ? _inkColor : _ghostColor;
         drawAlarm(dc, _panelX + pct(_panelW, 80), iconY, iconSize, iconSize, alarmColor);
         drawEmail(dc, _panelX + (_panelW * 873) / 1000, iconY, iconSize, iconSize, messageColor);
     }
@@ -937,43 +1002,116 @@ class WarmQuartzView extends WatchUi.WatchFace {
 
     // ------------------------------------------------------------- wordmarks
 
-    private function drawSpacedText(
+    // Wordmark positions depend only on layout/font, so measure them once in
+    // onLayout instead of measuring every character on every update.
+    private function computeWordmarkPositions(dc as Dc) as Void {
+        _wordmarkTopXs = layoutSpacedText(dc, _cx, Graphics.FONT_SMALL, "GARMIN");
+        _wordmarkBottomXs = layoutSpacedText(dc, _cx, Graphics.FONT_SMALL, "SPORTS");
+        _wordmarkReady = true;
+    }
+
+    private function layoutSpacedText(
         dc as Dc,
         centerX as Number,
-        centerY as Number,
         font as Graphics.FontType,
-        text as String,
-        color as Number
-    ) as Void {
+        text as String
+    ) as Array<Number> {
         var spacing = maxInt(1, pct(_minDim, 1));
+        var widths = [] as Array<Number>;
         var total = 0;
         var count = text.length();
         for (var i = 0; i < count; i++) {
             var ch = text.substring(i, i + 1) as String;
-            total += dc.getTextWidthInPixels(ch, font) + spacing;
+            var chWidth = dc.getTextWidthInPixels(ch, font);
+            widths.add(chWidth);
+            total += chWidth + spacing;
         }
         total -= spacing;
 
+        var xs = [] as Array<Number>;
         var x = centerX - total / 2;
-        dc.setColor(color, Graphics.COLOR_TRANSPARENT);
         for (var i = 0; i < count; i++) {
-            var ch = text.substring(i, i + 1) as String;
-            var chWidth = dc.getTextWidthInPixels(ch, font);
+            xs.add(x);
+            x += (widths[i] as Number) + spacing;
+        }
+        return xs;
+    }
+
+    private function drawWordmarks(dc as Dc) as Void {
+        if (!_wordmarkReady) {
+            computeWordmarkPositions(dc);
+        }
+        drawSpacedWordmark(dc, _wordmarkTopXs, _wordmarkTopY, "GARMIN");
+        drawSpacedWordmark(dc, _wordmarkBottomXs, _wordmarkBottomY, "SPORTS");
+    }
+
+    private function drawSpacedWordmark(
+        dc as Dc,
+        xs as Array<Number>,
+        centerY as Number,
+        text as String
+    ) as Void {
+        dc.setColor(_wordmarkColor, Graphics.COLOR_TRANSPARENT);
+        var count = text.length();
+        for (var i = 0; i < count; i++) {
             dc.drawText(
-                x,
+                xs[i] as Number,
                 centerY,
-                font,
-                ch,
+                Graphics.FONT_SMALL,
+                text.substring(i, i + 1) as String,
                 Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER
             );
-            x += chWidth + spacing;
         }
     }
 
     // ------------------------------------------------------------------ data
 
-    private function getStepCount() as Number {
-        var info = ActivityMonitor.getInfo();
+    private function refreshDeviceSettings() as Void {
+        var settings = System.getDeviceSettings();
+        _is24Hour = settings.is24Hour;
+        _useFahrenheit = settings.temperatureUnits == System.UNIT_STATUTE;
+        _hasAlarm = settings.alarmCount > 0;
+        _hasNotification = settings.notificationCount > 0;
+    }
+
+    private function updateDateCache(now as Time.Moment) as Void {
+        var minuteStamp = now.value() / 60;
+        if (minuteStamp == _dateMinuteStamp) {
+            return;
+        }
+        _dateMinuteStamp = minuteStamp;
+
+        var weekdayInfo = Gregorian.info(now, Time.FORMAT_MEDIUM);
+        var dateInfo = Gregorian.info(now, Time.FORMAT_SHORT);
+        _weekdayText = (weekdayInfo.day_of_week as String).toUpper();
+        var month = dateInfo.month as Number;
+        var day = dateInfo.day as Number;
+        _dateText = month.format("%02d") + "-" + day.format("%02d");
+    }
+
+    private function refreshWeather(nowValue as Number) as Void {
+        _weatherText = "--";
+        _weatherKind = 2;
+
+        var conditions = Weather.getCurrentConditions();
+        if (conditions != null) {
+            var tempValue = conditions.temperature;
+            if (tempValue != null) {
+                var temp = (tempValue as Numeric).toFloat();
+                if (_useFahrenheit) {
+                    temp = temp * 9.0 / 5.0 + 32.0;
+                }
+                _weatherText = roundFloat(temp).toString() + "°";
+            }
+            var conditionValue = conditions.condition;
+            if (conditionValue != null) {
+                _weatherKind = weatherKind(conditionValue as Number);
+            }
+        }
+        _weatherNextUpdate = nowValue + 60;
+    }
+
+    private function getStepCount(info as ActivityMonitor.Info) as Number {
         var steps = info.steps;
         if (steps != null) {
             return steps as Number;
@@ -981,8 +1119,7 @@ class WarmQuartzView extends WatchUi.WatchFace {
         return 0;
     }
 
-    private function getTotalCalories() as Number {
-        var info = ActivityMonitor.getInfo();
+    private function getTotalCalories(info as ActivityMonitor.Info) as Number {
         var calories = info.calories;
         if (calories != null) {
             return calories as Number;
@@ -990,8 +1127,7 @@ class WarmQuartzView extends WatchUi.WatchFace {
         return 0;
     }
 
-    private function getActiveCalories() as Number {
-        var info = Activity.getActivityInfo();
+    private function getActiveCalories(info as Activity.Info) as Number {
         var calories = info.calories;
         if (calories != null) {
             return calories as Number;
@@ -1006,8 +1142,7 @@ class WarmQuartzView extends WatchUi.WatchFace {
         return value.toString();
     }
 
-    private function getStressText() as String {
-        var info = ActivityMonitor.getInfo();
+    private function getStressText(info as ActivityMonitor.Info) as String {
         var stress = info.stressScore;
         if (stress != null) {
             var value = stress as Number;
@@ -1018,8 +1153,7 @@ class WarmQuartzView extends WatchUi.WatchFace {
         return "--";
     }
 
-    private function formatHeartRate() as String {
-        var info = Activity.getActivityInfo();
+    private function formatHeartRate(info as Activity.Info) as String {
         var heartRate = info.currentHeartRate;
         if (heartRate != null) {
             var value = heartRate as Number;
