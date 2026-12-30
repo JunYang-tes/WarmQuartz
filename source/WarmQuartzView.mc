@@ -79,6 +79,9 @@ class WarmQuartzView extends WatchUi.WatchFace {
     private var _isAwake as Boolean = true;
     private var _partialUpdatesAllowed as Boolean = false;
 
+    // Extra-small bitmap font for the weekday label (smaller than FONT_XTINY).
+    private var _weekdayFont as Graphics.FontType = Graphics.FONT_XTINY;
+
     // -------------------------------------------------------------- settings
     private var _showSeconds as Boolean = false;
     private var _showStats as Boolean = true;
@@ -113,6 +116,7 @@ class WarmQuartzView extends WatchUi.WatchFace {
         _radius = _minDim / 2;
 
         loadSettings();
+        _weekdayFont = WatchUi.loadResource(Rez.Fonts.Tiny) as WatchUi.FontResource;
         computeLayout();
     }
 
@@ -453,7 +457,6 @@ class WarmQuartzView extends WatchUi.WatchFace {
         var dateText = month.format("%02d") + "-" + day.format("%02d");
 
         var maxW = pct(_colW, 88);
-        var weekdayFont = fitFont3(dc, weekday, maxW, Graphics.FONT_XTINY, Graphics.FONT_XTINY, Graphics.FONT_XTINY);
         var dateFont = fitFont3(dc, dateText, maxW, Graphics.FONT_XTINY, Graphics.FONT_XTINY, Graphics.FONT_XTINY);
         var topY = _topRowY + pct(_topRowH, 25);
         var botY = _topRowY + pct(_topRowH, 76);
@@ -462,7 +465,7 @@ class WarmQuartzView extends WatchUi.WatchFace {
         dc.drawText(
             centerX,
             topY,
-            weekdayFont,
+            _weekdayFont,
             weekday,
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER
         );

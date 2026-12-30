@@ -1,0 +1,5 @@
+<resources>
+    <fonts>
+        <font id="Tiny" filename="tiny.fnt" antialias="true" />
+    </fonts>
+</resources>
