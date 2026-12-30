@@ -89,7 +89,8 @@ class WarmQuartzView extends WatchUi.WatchFace {
     // Derived colors (recomputed whenever settings change).
     private var _lcdBgColor as Number = 0xEFE2B8;
     private var _inkColor as Number = 0x11100C;
-    private var _ghostColor as Number = 0xD3C7A0;
+    private var _ghostColor as Number = 0xC9BA8E;
+    private var _ampmInactiveColor as Number = 0xC2B58C;
     private var _wordmarkColor as Number = 0xF5ECD6;
     private var _lowBatteryColor as Number = 0x9B2C1F;
 
@@ -150,7 +151,8 @@ class WarmQuartzView extends WatchUi.WatchFace {
         _bgColor = readNumber("BackgroundColor", 0x000000);
 
         _inkColor = _accentColor;
-        _ghostColor = blendColor(_inkColor, _lcdBgColor, 14);
+        _ghostColor = blendColor(_inkColor, _lcdBgColor, 12);
+        _ampmInactiveColor = blendColor(_inkColor, _lcdBgColor, 35);
     }
 
     private function readBool(key as String, fallback as Boolean) as Boolean {
@@ -186,7 +188,7 @@ class WarmQuartzView extends WatchUi.WatchFace {
         _panelH = _topRowH + _mainRowH + (_showStats ? _bottomRowH : 0);
         _panelX = _cx - _panelW / 2;
         _panelY = _cy - _panelH / 2;
-        _panelRadius = pct(_panelW, 5);
+        _panelRadius = pct(_panelW, 3);
         _colW = _panelW / 3;
 
         _topRowY = _panelY;
@@ -194,18 +196,18 @@ class WarmQuartzView extends WatchUi.WatchFace {
         _bottomRowY = _mainRowY + _mainRowH;
 
         // Seven-segment time geometry, derived from the panel scale.
-        _digitW = pct(_panelW, 13);
+        _digitW = pct(_panelW, 14);
         _digitH = pct(_panelW, 24);
         _digitT = pct(_digitW, 20);
         if (_digitT < 2) {
             _digitT = 2;
         }
-        _pitch = pct(_panelW, 17);
+        _pitch = pct(_panelW, 18);
         _extraGap = pct(_panelW, 5);
         _timeStartX = _panelX + pct(_panelW, 3);
         _timeY = _mainRowY + pct(_mainRowH, 10);
 
-        _colonW = pct(_panelW, 2);
+        _colonW = (_panelW * 25) / 1000;
         if (_colonW < 2) {
             _colonW = 2;
         }
@@ -214,26 +216,26 @@ class WarmQuartzView extends WatchUi.WatchFace {
         _colonBotY = _mainRowY + pct(_mainRowH, 65);
 
         // Small seconds on the right side of the main row.
-        _secW = pct(_panelW, 5);
-        _secH = pct(_panelW, 10);
-        _secT = pct(_secW, 23);
+        _secW = (_panelW * 52) / 1000;
+        _secH = (_panelW * 105) / 1000;
+        _secT = (_panelW * 12) / 1000;
         if (_secT < 1) {
             _secT = 1;
         }
-        _secPitch = pct(_panelW, 6);
-        _secStartX = _panelX + pct(_panelW, 78);
-        _secY = _mainRowY + pct(_mainRowH, 7);
+        _secPitch = (_panelW * 63) / 1000;
+        _secStartX = _panelX + (_panelW * 797) / 1000;
+        _secY = _mainRowY + pct(_mainRowH, 8);
 
-        _ampmX = _panelX + _panelW - pct(_panelW, 2);
+        _ampmX = _panelX + _panelW - pct(_panelW, 3);
         _ampmY = _mainRowY + pct(_mainRowH, 6);
 
-        _batteryW = pct(_panelW, 11);
-        _batteryH = pct(_panelW, 4);
+        _batteryW = pct(_panelW, 12);
+        _batteryH = pct(_panelW, 5);
         if (_batteryH < 4) {
             _batteryH = 4;
         }
-        _batteryX = _panelX + pct(_panelW, 80);
-        _batteryY = _mainRowY + pct(_mainRowH, 75);
+        _batteryX = _panelX + pct(_panelW, 81);
+        _batteryY = _mainRowY + pct(_mainRowH, 76);
 
         // Partial-update clip: covers both seconds digits plus a small margin.
         // It stays completely inside the flat cream area of the panel.
@@ -262,6 +264,26 @@ class WarmQuartzView extends WatchUi.WatchFace {
         // GARMIN / SPORTS wordmarks around the LCD panel.
         drawSpacedText(dc, _cx, _wordmarkTopY, Graphics.FONT_SMALL, "GARMIN", _wordmarkColor);
         drawSpacedText(dc, _cx, _wordmarkBottomY, Graphics.FONT_SMALL, "SPORTS", _wordmarkColor);
+
+        // Dark bezel around the cream LCD panel.
+        var bezelPad = maxInt(1, pct(_panelW, 1));
+        dc.setColor(0x0C0C0B, 0x0C0C0B);
+        dc.fillRoundedRectangle(
+            _panelX - bezelPad,
+            _panelY - bezelPad,
+            _panelW + 2 * bezelPad,
+            _panelH + 2 * bezelPad,
+            _panelRadius + bezelPad
+        );
+        dc.setColor(0x2F2C25, 0x0C0C0B);
+        dc.setPenWidth(1);
+        dc.drawRoundedRectangle(
+            _panelX - bezelPad,
+            _panelY - bezelPad,
+            _panelW + 2 * bezelPad,
+            _panelH + 2 * bezelPad,
+            _panelRadius + bezelPad
+        );
 
         // Cream LCD panel.
         dc.setColor(_lcdBgColor, _lcdBgColor);
@@ -324,17 +346,15 @@ class WarmQuartzView extends WatchUi.WatchFace {
 
         dc.drawLine(left, _mainRowY, right, _mainRowY);
 
-        var topPad = pct(_topRowH, 10);
         var vx1 = _panelX + _colW;
         var vx2 = _panelX + 2 * _colW;
-        dc.drawLine(vx1, _topRowY + topPad, vx1, _mainRowY - topPad);
-        dc.drawLine(vx2, _topRowY + topPad, vx2, _mainRowY - topPad);
+        dc.drawLine(vx1, _topRowY, vx1, _mainRowY);
+        dc.drawLine(vx2, _topRowY, vx2, _mainRowY);
 
         if (_showStats) {
             dc.drawLine(left, _bottomRowY, right, _bottomRowY);
-            var botPad = pct(_bottomRowH, 10);
-            dc.drawLine(vx1, _bottomRowY + botPad, vx1, _bottomRowY + _bottomRowH - botPad);
-            dc.drawLine(vx2, _bottomRowY + botPad, vx2, _bottomRowY + _bottomRowH - botPad);
+            dc.drawLine(vx1, _bottomRowY, vx1, _bottomRowY + _bottomRowH);
+            dc.drawLine(vx2, _bottomRowY, vx2, _bottomRowY + _bottomRowH);
         }
 
         dc.setPenWidth(1);
@@ -344,11 +364,11 @@ class WarmQuartzView extends WatchUi.WatchFace {
 
     private function drawWeatherCell(dc as Dc) as Void {
         var colX = _panelX;
-        var iconSize = pct(_topRowH, 52);
+        var iconSize = pct(_topRowH, 64);
         if (iconSize < 10) {
             iconSize = 10;
         }
-        var iconX = colX + pct(_colW, 8);
+        var iconX = colX + pct(_panelW, 5);
         var iconY = _topRowY + (_topRowH - iconSize) / 2;
 
         var tempText = "--";
@@ -373,13 +393,13 @@ class WarmQuartzView extends WatchUi.WatchFace {
 
         drawWeatherIcon(dc, kind, iconX, iconY, iconSize);
 
-        var textX = iconX + iconSize + pct(_colW, 4);
+        var textX = colX + pct(_colW, 47);
         var maxW = colX + _colW - pct(_colW, 4) - textX;
-        var font = fitFont(dc, tempText, maxW, Graphics.FONT_TINY, Graphics.FONT_XTINY);
+        var font = fitFont3(dc, tempText, maxW, Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY);
         dc.setColor(_inkColor, _lcdBgColor);
         dc.drawText(
             textX,
-            _topRowY + _topRowH / 2,
+            _topRowY + pct(_topRowH, 48),
             font,
             tempText,
             Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER
@@ -388,23 +408,23 @@ class WarmQuartzView extends WatchUi.WatchFace {
 
     private function drawCaloriesCell(dc as Dc) as Void {
         var colX = _panelX + _colW;
-        var iconSize = pct(_topRowH, 46);
+        var iconSize = pct(_panelW, 10);
         if (iconSize < 10) {
             iconSize = 10;
         }
-        var iconX = colX + pct(_colW, 7);
-        var iconY = _topRowY + (_topRowH - iconSize) / 2;
+        var iconX = colX + (_panelW * 45) / 1000;
+        var iconY = _topRowY + pct(_topRowH, 16);
         drawFlame(dc, iconX, iconY, iconSize);
 
         var activeText = formatCalories(getActiveCalories());
         var totalText = formatCalories(getTotalCalories());
-        var centerX = colX + pct(_colW, 64);
-        var maxW = pct(_colW, 60);
-        var topY = _topRowY + pct(_topRowH, 28);
-        var botY = _topRowY + pct(_topRowH, 72);
+        var centerX = _panelX + (_panelW * 538) / 1000;
+        var maxW = (_panelW * 180) / 1000;
+        var topY = _topRowY + pct(_topRowH, 25);
+        var botY = _topRowY + pct(_topRowH, 76);
 
-        var activeFont = fitFont(dc, activeText, maxW, Graphics.FONT_XTINY, Graphics.FONT_XTINY);
-        var totalFont = fitFont(dc, totalText, maxW, Graphics.FONT_XTINY, Graphics.FONT_XTINY);
+        var activeFont = fitFont3(dc, activeText, maxW, Graphics.FONT_XTINY, Graphics.FONT_XTINY, Graphics.FONT_XTINY);
+        var totalFont = fitFont3(dc, totalText, maxW, Graphics.FONT_XTINY, Graphics.FONT_XTINY, Graphics.FONT_XTINY);
 
         dc.setColor(_inkColor, _lcdBgColor);
         dc.drawText(
@@ -432,11 +452,11 @@ class WarmQuartzView extends WatchUi.WatchFace {
         var day = dateInfo.day as Number;
         var dateText = month.format("%02d") + "-" + day.format("%02d");
 
-        var maxW = pct(_colW, 86);
-        var weekdayFont = fitFont(dc, weekday, maxW, Graphics.FONT_XTINY, Graphics.FONT_XTINY);
-        var dateFont = fitFont(dc, dateText, maxW, Graphics.FONT_XTINY, Graphics.FONT_XTINY);
-        var topY = _topRowY + pct(_topRowH, 28);
-        var botY = _topRowY + pct(_topRowH, 72);
+        var maxW = pct(_colW, 88);
+        var weekdayFont = fitFont3(dc, weekday, maxW, Graphics.FONT_XTINY, Graphics.FONT_XTINY, Graphics.FONT_XTINY);
+        var dateFont = fitFont3(dc, dateText, maxW, Graphics.FONT_XTINY, Graphics.FONT_XTINY, Graphics.FONT_XTINY);
+        var topY = _topRowY + pct(_topRowH, 25);
+        var botY = _topRowY + pct(_topRowH, 76);
 
         dc.setColor(_inkColor, _lcdBgColor);
         dc.drawText(
@@ -459,18 +479,18 @@ class WarmQuartzView extends WatchUi.WatchFace {
 
     private function drawStepsCell(dc as Dc) as Void {
         var colX = _panelX;
-        var iconSize = pct(_bottomRowH, 52);
+        var iconSize = (_panelW * 96) / 1000;
         if (iconSize < 10) {
             iconSize = 10;
         }
-        var iconX = colX + pct(_colW, 7);
-        var iconY = _bottomRowY + (_bottomRowH - iconSize) / 2;
-        drawFootprint(dc, iconX, iconY, iconSize);
+        var iconX = colX + pct(_panelW, 1);
+        var iconY = _bottomRowY + pct(_bottomRowH, 15);
+        drawSteps(dc, iconX, iconY, iconSize, iconSize);
 
         var text = getStepCount().toString();
-        var textX = iconX + iconSize + pct(_colW, 3);
-        var maxW = colX + _colW - pct(_colW, 4) - textX;
-        var font = fitFont(dc, text, maxW, Graphics.FONT_TINY, Graphics.FONT_XTINY);
+        var textX = colX + (_panelW * 98) / 1000;
+        var maxW = colX + _colW - pct(_panelW, 1) - textX;
+        var font = fitFont3(dc, text, maxW, Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY);
         dc.setColor(_inkColor, _lcdBgColor);
         dc.drawText(
             textX,
@@ -483,18 +503,18 @@ class WarmQuartzView extends WatchUi.WatchFace {
 
     private function drawStressCell(dc as Dc) as Void {
         var colX = _panelX + _colW;
-        var iconSize = pct(_bottomRowH, 54);
+        var iconSize = (_panelW * 113) / 1000;
         if (iconSize < 10) {
             iconSize = 10;
         }
-        var iconX = colX + pct(_colW, 7);
-        var iconY = _bottomRowY + (_bottomRowH - iconSize) / 2;
-        drawGauge(dc, iconX, iconY, iconSize);
+        var iconX = colX + pct(_panelW, 6);
+        var iconY = _bottomRowY + pct(_bottomRowH, 12);
+        drawStress(dc, iconX, iconY, iconSize, iconSize);
 
         var text = getStressText();
-        var textX = iconX + iconSize + pct(_colW, 3);
-        var maxW = colX + _colW - pct(_colW, 4) - textX;
-        var font = fitFont(dc, text, maxW, Graphics.FONT_TINY, Graphics.FONT_XTINY);
+        var textX = colX + (_panelW * 175) / 1000;
+        var maxW = colX + _colW - pct(_panelW, 1) - textX;
+        var font = fitFont3(dc, text, maxW, Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY);
         dc.setColor(_inkColor, _lcdBgColor);
         dc.drawText(
             textX,
@@ -507,16 +527,16 @@ class WarmQuartzView extends WatchUi.WatchFace {
 
     private function drawHeartRateCell(dc as Dc) as Void {
         var colX = _panelX + 2 * _colW;
-        var iconW = pct(_colW, 26);
-        var iconH = pct(_bottomRowH, 40);
-        var iconX = colX + pct(_colW, 6);
-        var iconY = _bottomRowY + (_bottomRowH - iconH) / 2;
-        drawEcg(dc, iconX, iconY, iconW, iconH);
+        var iconW = (_panelW * 91) / 1000;
+        var iconH = (iconW * 36) / 48;
+        var iconX = colX + pct(_panelW, 5);
+        var iconY = _bottomRowY + pct(_bottomRowH, 23);
+        drawHeart(dc, iconX, iconY, iconW, iconH);
 
         var text = formatHeartRate();
-        var textX = iconX + iconW + pct(_colW, 4);
-        var maxW = colX + _colW - pct(_colW, 4) - textX;
-        var font = fitFont(dc, text, maxW, Graphics.FONT_TINY, Graphics.FONT_XTINY);
+        var textX = colX + (_panelW * 155) / 1000;
+        var maxW = colX + _colW - pct(_panelW, 1) - textX;
+        var font = fitFont3(dc, text, maxW, Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY);
         dc.setColor(_inkColor, _lcdBgColor);
         dc.drawText(
             textX,
@@ -611,7 +631,7 @@ class WarmQuartzView extends WatchUi.WatchFace {
         var y1 = _ampmY + fontH / 2;
         var y2 = y1 + fontH;
 
-        dc.setColor(isAm ? _inkColor : _ghostColor, _lcdBgColor);
+        dc.setColor(isAm ? _inkColor : _ampmInactiveColor, _lcdBgColor);
         dc.drawText(
             _ampmX,
             y1,
@@ -619,7 +639,7 @@ class WarmQuartzView extends WatchUi.WatchFace {
             "AM",
             Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER
         );
-        dc.setColor(isAm ? _ghostColor : _inkColor, _lcdBgColor);
+        dc.setColor(isAm ? _ampmInactiveColor : _inkColor, _lcdBgColor);
         dc.drawText(
             _ampmX,
             y2,
@@ -800,230 +820,115 @@ class WarmQuartzView extends WatchUi.WatchFace {
 
     private function drawStatusIcons(dc as Dc) as Void {
         var deviceSettings = System.getDeviceSettings();
-        var iconSize = pct(_panelW, 4);
+        var iconSize = pct(_panelW, 6);
         if (iconSize < 8) {
             iconSize = 8;
         }
-        var iconY = _batteryY - iconSize - 1;
-        var iconX = _batteryX;
+        var iconY = _mainRowY + pct(_mainRowH, 50);
 
         if (deviceSettings.alarmCount > 0) {
-            drawAlarmIcon(dc, iconX, iconY, iconSize);
-            iconX += iconSize + 2;
+            drawAlarm(dc, _panelX + pct(_panelW, 80), iconY, iconSize, iconSize);
         }
         if (deviceSettings.notificationCount > 0) {
-            drawEnvelopeIcon(dc, iconX, iconY, iconSize);
+            drawEmail(dc, _panelX + (_panelW * 873) / 1000, iconY, iconSize, iconSize);
         }
-    }
-
-    private function drawAlarmIcon(dc as Dc, x as Number, y as Number, s as Number) as Void {
-        var cx = x + s / 2;
-        var cy = y + s / 2;
-        var r = pct(s, 38);
-        if (r < 3) {
-            r = 3;
-        }
-        dc.setColor(_inkColor, _lcdBgColor);
-        dc.setPenWidth(1);
-        dc.drawCircle(cx, cy, r);
-        dc.drawLine(cx, cy, cx, cy - pct(r, 65));
-        dc.drawLine(cx, cy, cx + pct(r, 55), cy + pct(r, 35));
-    }
-
-    private function drawEnvelopeIcon(dc as Dc, x as Number, y as Number, s as Number) as Void {
-        var top = y + pct(s, 15);
-        var bodyH = pct(s, 70);
-        var cx = x + s / 2;
-        dc.setColor(_inkColor, _lcdBgColor);
-        dc.setPenWidth(1);
-        dc.drawRectangle(x, top, s, bodyH);
-        dc.drawLine(x, top, cx, top + pct(bodyH, 55));
-        dc.drawLine(x + s, top, cx, top + pct(bodyH, 55));
     }
 
     // -------------------------------------------------------------- icon art
 
-    private function drawWeatherIcon(dc as Dc, kind as Number, x as Number, y as Number, s as Number) as Void {
-        var cx = x + s / 2;
-        var cy = y + s / 2;
-
-        if (kind == 0) {
-            // Sunny
-            drawSun(dc, cx, cy, s);
-        } else if (kind == 1) {
-            // Partly cloudy: sun behind a cloud, with a cream gap around cloud.
-            drawSun(dc, x + pct(s, 34), y + pct(s, 36), pct(s, 64));
-            var cloudCx = cx + pct(s, 6);
-            var cloudCy = cy + pct(s, 14);
-            drawCloud(dc, cloudCx, cloudCy, pct(s, 88), _lcdBgColor);
-            drawCloud(dc, cloudCx, cloudCy, pct(s, 72), _inkColor);
-        } else if (kind == 3) {
-            // Rain
-            var cloudCy = y + pct(s, 36);
-            drawCloud(dc, cx, cloudCy, pct(s, 86), _inkColor);
-            dc.setColor(_inkColor, _lcdBgColor);
-            dc.setPenWidth(maxInt(1, pct(s, 8)));
-            var dropTop = y + pct(s, 72);
-            var dropBot = y + pct(s, 92);
-            dc.drawLine(cx - pct(s, 22), dropTop, cx - pct(s, 28), dropBot);
-            dc.drawLine(cx, dropTop, cx - pct(s, 6), dropBot);
-            dc.drawLine(cx + pct(s, 22), dropTop, cx + pct(s, 16), dropBot);
-        } else if (kind == 4) {
-            // Pouring rain
-            var cloudCy = y + pct(s, 34);
-            drawCloud(dc, cx, cloudCy, pct(s, 86), _inkColor);
-            dc.setColor(_inkColor, _lcdBgColor);
-            dc.setPenWidth(maxInt(1, pct(s, 8)));
-            var dropTop = y + pct(s, 68);
-            var dropBot = y + pct(s, 97);
-            dc.drawLine(cx - pct(s, 28), dropTop, cx - pct(s, 36), dropBot);
-            dc.drawLine(cx - pct(s, 8), dropTop, cx - pct(s, 16), dropBot);
-            dc.drawLine(cx + pct(s, 12), dropTop, cx + pct(s, 4), dropBot);
-            dc.drawLine(cx + pct(s, 32), dropTop, cx + pct(s, 24), dropBot);
-        } else if (kind == 5) {
-            // Snow
-            var cloudCy = y + pct(s, 34);
-            drawCloud(dc, cx, cloudCy, pct(s, 86), _inkColor);
-            dc.setColor(_inkColor, _lcdBgColor);
-            var flakeY = y + pct(s, 84);
-            var flakeR = pct(s, 7);
-            if (flakeR < 1) {
-                flakeR = 1;
+    // Renders a contour list from WarmQuartzIcons. Contours flagged 1 are
+    // filled with the ink color; contours flagged 0 punch holes with the LCD
+    // background color.
+    private function drawIcon(
+        dc as Dc,
+        contours as Array<Array<Number>>,
+        x as Number,
+        y as Number,
+        w as Number,
+        h as Number
+    ) as Void {
+        for (var c = 0; c < contours.size(); c++) {
+            var contour = contours[c] as Array<Number>;
+            var fill = contour[0] as Number;
+            var pts = [] as Array<Graphics.Point2D>;
+            var i = 1;
+            while (i + 1 < contour.size()) {
+                pts.add([
+                    x + (contour[i] as Number) * w / 1000,
+                    y + (contour[i + 1] as Number) * h / 1000
+                ]);
+                i += 2;
             }
-            dc.fillCircle(cx - pct(s, 24), flakeY, flakeR);
-            dc.fillCircle(cx, flakeY + pct(s, 4), flakeR);
-            dc.fillCircle(cx + pct(s, 24), flakeY, flakeR);
-        } else if (kind == 6) {
-            // Thunderstorm
-            var cloudCy = y + pct(s, 34);
-            drawCloud(dc, cx, cloudCy, pct(s, 86), _inkColor);
-            dc.setColor(_inkColor, _lcdBgColor);
-            dc.fillPolygon([
-                [cx + pct(s, 2), y + pct(s, 62)],
-                [cx - pct(s, 14), y + pct(s, 82)],
-                [cx - pct(s, 2), y + pct(s, 82)],
-                [cx - pct(s, 8), y + pct(s, 100)],
-                [cx + pct(s, 16), y + pct(s, 76)],
-                [cx + pct(s, 4), y + pct(s, 76)],
-                [cx + pct(s, 12), y + pct(s, 62)]
-            ]);
-        } else if (kind == 7) {
-            // Fog / haze
-            drawCloud(dc, cx, y + pct(s, 32), pct(s, 86), _inkColor);
-            dc.setColor(_inkColor, _lcdBgColor);
-            dc.setPenWidth(maxInt(1, pct(s, 8)));
-            dc.drawLine(x + pct(s, 10), y + pct(s, 68), x + pct(s, 90), y + pct(s, 68));
-            dc.drawLine(x + pct(s, 18), y + pct(s, 82), x + pct(s, 82), y + pct(s, 82));
-            dc.drawLine(x + pct(s, 8), y + pct(s, 96), x + pct(s, 90), y + pct(s, 96));
-        } else {
-            // Cloudy / unknown
-            drawCloud(dc, cx, cy, pct(s, 90), _inkColor);
+            if (pts.size() >= 3) {
+                dc.setColor(fill == 1 ? _inkColor : _lcdBgColor, _lcdBgColor);
+                dc.fillPolygon(pts);
+            }
         }
-        dc.setPenWidth(1);
-    }
-
-    private function drawSun(dc as Dc, cx as Number, cy as Number, s as Number) as Void {
         dc.setColor(_inkColor, _lcdBgColor);
-        dc.fillCircle(cx, cy, pct(s, 27));
-        dc.setPenWidth(maxInt(1, pct(s, 8)));
-        var r1 = pct(s, 36);
-        var r2 = pct(s, 48);
-        dc.drawLine(cx - r2, cy, cx - r1, cy);
-        dc.drawLine(cx + r1, cy, cx + r2, cy);
-        dc.drawLine(cx, cy - r2, cx, cy - r1);
-        dc.drawLine(cx, cy + r1, cx, cy + r2);
-        var d1 = pct(s, 25);
-        var d2 = pct(s, 34);
-        dc.drawLine(cx - d2, cy - d2, cx - d1, cy - d1);
-        dc.drawLine(cx + d1, cy - d1, cx + d2, cy - d2);
-        dc.drawLine(cx - d2, cy + d2, cx - d1, cy + d1);
-        dc.drawLine(cx + d1, cy + d1, cx + d2, cy + d2);
     }
 
-    private function drawCloud(dc as Dc, cx as Number, cy as Number, w as Number, color as Number) as Void {
-        var h = pct(w, 62);
-        var left = cx - w / 2;
-        var top = cy - h / 2;
-        dc.setColor(color, color);
-        dc.fillRoundedRectangle(left, top + pct(h, 42), w, pct(h, 53), pct(h, 24));
-        dc.fillCircle(left + pct(w, 27), top + pct(h, 58), pct(h, 30));
-        dc.fillCircle(left + pct(w, 50), top + pct(h, 34), pct(h, 36));
-        dc.fillCircle(left + pct(w, 73), top + pct(h, 58), pct(h, 32));
+    private function drawWeatherIcon(dc as Dc, kind as Number, x as Number, y as Number, s as Number) as Void {
+        if (kind == 0) {
+            drawWeatherSunny(dc, x, y, s, s);
+        } else if (kind == 1) {
+            drawWeatherPartly(dc, x, y, s, s);
+        } else if (kind == 3) {
+            drawWeatherRainy(dc, x, y, s, s);
+        } else if (kind == 4 || kind == 6) {
+            drawWeatherPouring(dc, x, y, s, s);
+        } else if (kind == 5) {
+            drawWeatherSnow(dc, x, y, s, s);
+        } else {
+            drawWeatherCloudy(dc, x, y, s, s);
+        }
+    }
+
+    private function drawWeatherSunny(dc as Dc, x as Number, y as Number, w as Number, h as Number) as Void {
+        drawIcon(dc, WarmQuartzIcons.weatherSunny(), x, y, w, h);
+    }
+
+    private function drawWeatherPartly(dc as Dc, x as Number, y as Number, w as Number, h as Number) as Void {
+        drawIcon(dc, WarmQuartzIcons.weatherPartly(), x, y, w, h);
+    }
+
+    private function drawWeatherCloudy(dc as Dc, x as Number, y as Number, w as Number, h as Number) as Void {
+        drawIcon(dc, WarmQuartzIcons.weatherCloudy(), x, y, w, h);
+    }
+
+    private function drawWeatherRainy(dc as Dc, x as Number, y as Number, w as Number, h as Number) as Void {
+        drawIcon(dc, WarmQuartzIcons.weatherRainy(), x, y, w, h);
+    }
+
+    private function drawWeatherPouring(dc as Dc, x as Number, y as Number, w as Number, h as Number) as Void {
+        drawIcon(dc, WarmQuartzIcons.weatherPouring(), x, y, w, h);
+    }
+
+    private function drawWeatherSnow(dc as Dc, x as Number, y as Number, w as Number, h as Number) as Void {
+        drawIcon(dc, WarmQuartzIcons.weatherSnow(), x, y, w, h);
     }
 
     private function drawFlame(dc as Dc, x as Number, y as Number, s as Number) as Void {
-        var w = s;
-        var h = s;
-        dc.setColor(_inkColor, _lcdBgColor);
-        dc.fillPolygon([
-            [x + pct(w, 50), y],
-            [x + pct(w, 68), y + pct(h, 24)],
-            [x + pct(w, 63), y + pct(h, 43)],
-            [x + pct(w, 80), y + pct(h, 34)],
-            [x + pct(w, 90), y + pct(h, 64)],
-            [x + pct(w, 78), y + pct(h, 90)],
-            [x + pct(w, 50), y + h],
-            [x + pct(w, 22), y + pct(h, 90)],
-            [x + pct(w, 10), y + pct(h, 64)],
-            [x + pct(w, 20), y + pct(h, 40)],
-            [x + pct(w, 35), y + pct(h, 52)],
-            [x + pct(w, 35), y + pct(h, 25)]
-        ]);
-        dc.setColor(_lcdBgColor, _lcdBgColor);
-        dc.fillPolygon([
-            [x + pct(w, 50), y + pct(h, 50)],
-            [x + pct(w, 62), y + pct(h, 72)],
-            [x + pct(w, 55), y + pct(h, 90)],
-            [x + pct(w, 45), y + pct(h, 90)],
-            [x + pct(w, 38), y + pct(h, 72)]
-        ]);
+        drawIcon(dc, WarmQuartzIcons.flame(), x, y, s, s);
     }
 
-    private function drawFootprint(dc as Dc, x as Number, y as Number, s as Number) as Void {
-        var cx = x + s / 2;
-        dc.setColor(_inkColor, _lcdBgColor);
-        // Forefoot / sole and heel.
-        dc.fillEllipse(cx, y + pct(s, 36), pct(s, 30), pct(s, 32));
-        dc.fillEllipse(cx, y + pct(s, 79), pct(s, 24), pct(s, 19));
-        // Small toe marks.
-        dc.fillCircle(cx - pct(s, 30), y + pct(s, 24), pct(s, 8));
-        dc.fillCircle(cx - pct(s, 30), y + pct(s, 48), pct(s, 8));
-        dc.fillCircle(cx - pct(s, 30), y + pct(s, 70), pct(s, 8));
+    private function drawSteps(dc as Dc, x as Number, y as Number, w as Number, h as Number) as Void {
+        drawIcon(dc, WarmQuartzIcons.steps(), x, y, w, h);
     }
 
-    private function drawGauge(dc as Dc, x as Number, y as Number, s as Number) as Void {
-        var cx = x + s / 2;
-        var cy = y + pct(s, 58);
-        var r = pct(s, 38);
-        dc.setColor(_inkColor, _lcdBgColor);
-        dc.setPenWidth(maxInt(1, pct(s, 11)));
-        dc.drawArc(cx, cy, r, Graphics.ARC_CLOCKWISE, 180.0, 0.0);
-        dc.setPenWidth(maxInt(1, pct(s, 8)));
-        dc.drawLine(cx, cy, cx + pct(r, 55), cy - pct(r, 55));
-        dc.fillCircle(cx, cy, maxInt(1, pct(s, 9)));
-        dc.setPenWidth(1);
+    private function drawStress(dc as Dc, x as Number, y as Number, w as Number, h as Number) as Void {
+        drawIcon(dc, WarmQuartzIcons.stress(), x, y, w, h);
     }
 
-    private function drawEcg(dc as Dc, x as Number, y as Number, w as Number, h as Number) as Void {
-        dc.setColor(_inkColor, _lcdBgColor);
-        dc.setPenWidth(maxInt(1, pct(h, 16)));
-        var baseY = y + pct(h, 58);
-        var x0 = x;
-        var x1 = x + pct(w, 20);
-        var x2 = x + pct(w, 32);
-        var x3 = x + pct(w, 44);
-        var x4 = x + pct(w, 56);
-        var x5 = x + pct(w, 68);
-        var x6 = x + pct(w, 80);
-        var x7 = x + w;
-        dc.drawLine(x0, baseY, x1, baseY);
-        dc.drawLine(x1, baseY, x2, y + pct(h, 15));
-        dc.drawLine(x2, y + pct(h, 15), x3, y + pct(h, 95));
-        dc.drawLine(x3, y + pct(h, 95), x4, y + pct(h, 5));
-        dc.drawLine(x4, y + pct(h, 5), x5, y + pct(h, 95));
-        dc.drawLine(x5, y + pct(h, 95), x6, baseY);
-        dc.drawLine(x6, baseY, x7, baseY);
-        dc.setPenWidth(1);
+    private function drawHeart(dc as Dc, x as Number, y as Number, w as Number, h as Number) as Void {
+        drawIcon(dc, WarmQuartzIcons.heart(), x, y, w, h);
+    }
+
+    private function drawAlarm(dc as Dc, x as Number, y as Number, w as Number, h as Number) as Void {
+        drawIcon(dc, WarmQuartzIcons.alarm(), x, y, w, h);
+    }
+
+    private function drawEmail(dc as Dc, x as Number, y as Number, w as Number, h as Number) as Void {
+        drawIcon(dc, WarmQuartzIcons.email(), x, y, w, h);
     }
 
     // ------------------------------------------------------------- wordmarks
@@ -1200,6 +1105,23 @@ class WarmQuartzView extends WatchUi.WatchFace {
             return preferred;
         }
         return fallback;
+    }
+
+    private function fitFont3(
+        dc as Dc,
+        text as String,
+        maxWidth as Number,
+        preferred as Graphics.FontType,
+        fallback as Graphics.FontType,
+        lastResort as Graphics.FontType
+    ) as Graphics.FontType {
+        if (dc.getTextWidthInPixels(text, preferred) <= maxWidth) {
+            return preferred;
+        }
+        if (dc.getTextWidthInPixels(text, fallback) <= maxWidth) {
+            return fallback;
+        }
+        return lastResort;
     }
 
     // Blend fg into bg: fgPercent = 0 gives bg, 100 gives fg.
