@@ -7,13 +7,14 @@ import Toybox.System;
 import Toybox.Time;
 import Toybox.Time.Gregorian;
 import Toybox.WatchUi;
+import Toybox.Weather;
 
-// Aurora Face — main watch face view.
+// Aurora Face — retro LCD watch face.
 //
-// The whole face is drawn directly to the device context (no layout XML), so
-// the same code adapts to every supported screen size and shape. Geometry is
-// expressed as a fraction of the smaller screen dimension, and built-in
-// scalable fonts are used so text stays proportional across devices.
+// The whole face is drawn directly to the device context (no layout XML). A
+// cream LCD panel sits in the middle of a black dial, framed by GARMIN and
+// SPORTS wordmarks. Time is rendered with custom seven-segment polygons so it
+// looks like an old digital watch on every supported screen size.
 class AuroraView extends WatchUi.WatchFace {
 
     // ---------------------------------------------------------------- layout
@@ -24,17 +25,50 @@ class AuroraView extends WatchUi.WatchFace {
     private var _minDim as Number = 0;
     private var _radius as Number = 0;
 
-    private var _ringRadius as Number = 0;
-    private var _ringWidth as Number = 0;
-    private var _ringGlowWidth as Number = 0;
+    private var _wordmarkTopY as Number = 0;
+    private var _wordmarkBottomY as Number = 0;
 
-    private var _dateY as Number = 0;
+    private var _panelX as Number = 0;
+    private var _panelY as Number = 0;
+    private var _panelW as Number = 0;
+    private var _panelH as Number = 0;
+    private var _panelRadius as Number = 0;
+
+    private var _topRowY as Number = 0;
+    private var _mainRowY as Number = 0;
+    private var _bottomRowY as Number = 0;
+    private var _topRowH as Number = 0;
+    private var _mainRowH as Number = 0;
+    private var _bottomRowH as Number = 0;
+    private var _colW as Number = 0;
+
+    private var _timeStartX as Number = 0;
     private var _timeY as Number = 0;
-    private var _secondsY as Number = 0;
-    private var _dividerY as Number = 0;
-    private var _statsValueY as Number = 0;
-    private var _statsLabelY as Number = 0;
-    private var _columnOffset as Number = 0;
+    private var _digitW as Number = 0;
+    private var _digitH as Number = 0;
+    private var _digitT as Number = 0;
+    private var _pitch as Number = 0;
+    private var _extraGap as Number = 0;
+
+    private var _colonX as Number = 0;
+    private var _colonTopY as Number = 0;
+    private var _colonBotY as Number = 0;
+    private var _colonW as Number = 0;
+
+    private var _secStartX as Number = 0;
+    private var _secY as Number = 0;
+    private var _secW as Number = 0;
+    private var _secH as Number = 0;
+    private var _secT as Number = 0;
+    private var _secPitch as Number = 0;
+
+    private var _ampmX as Number = 0;
+    private var _ampmY as Number = 0;
+
+    private var _batteryX as Number = 0;
+    private var _batteryY as Number = 0;
+    private var _batteryW as Number = 0;
+    private var _batteryH as Number = 0;
 
     private var _secondsClipX as Number = 0;
     private var _secondsClipY as Number = 0;
@@ -49,22 +83,15 @@ class AuroraView extends WatchUi.WatchFace {
     private var _showSeconds as Boolean = false;
     private var _showStats as Boolean = true;
     private var _timeFormat as Number = 0; // 0 = follow watch, 1 = 24h, 2 = 12h
-    private var _accentColor as Number = 0x2DE2C5;
+    private var _accentColor as Number = 0x11100C;
     private var _bgColor as Number = 0x000000;
 
     // Derived colors (recomputed whenever settings change).
-    private var _primaryColor as Number = 0xFFFFFF;
-    private var _secondaryColor as Number = 0xB8C6D4;
-    private var _trackColor as Number = 0x2A3A46;
-    private var _ringGlowColor as Number = 0x176F66;
-    private var _dividerColor as Number = 0x1F9C8A;
-    private var _haloOuterColor as Number = 0x06130F;
-    private var _haloInnerColor as Number = 0x0B201C;
-
-    // Localized labels, loaded once the resource table is available.
-    private var _labelSteps as String = "STEPS";
-    private var _labelHeartRate as String = "HR";
-    private var _labelBattery as String = "BAT";
+    private var _lcdBgColor as Number = 0xEFE2B8;
+    private var _inkColor as Number = 0x11100C;
+    private var _ghostColor as Number = 0xD3C7A0;
+    private var _wordmarkColor as Number = 0xF5ECD6;
+    private var _lowBatteryColor as Number = 0x9B2C1F;
 
     function initialize() {
         WatchFace.initialize();
@@ -84,41 +111,14 @@ class AuroraView extends WatchUi.WatchFace {
         _minDim = _width < _height ? _width : _height;
         _radius = _minDim / 2;
 
-        // Progress ring: sits just inside the bezel so it never clips.
-        _ringWidth = ((_minDim * 15) / 1000).toNumber();
-        if (_ringWidth < 3) {
-            _ringWidth = 3;
-        }
-        _ringGlowWidth = _ringWidth < 2 ? 2 : _ringWidth;
-        _ringRadius = _radius - pct(_minDim, 3) - _ringWidth / 2;
-
-        // Vertical rhythm, as fractions of the radius.
-        _dateY = _cy - pct(_radius, 44);
-        _timeY = _cy - pct(_radius, 5);
-        _secondsY = _cy + pct(_radius, 19);
-        _dividerY = _cy + pct(_radius, 30);
-        _statsValueY = _cy + pct(_radius, 43);
-        _statsLabelY = _cy + pct(_radius, 59);
-        _columnOffset = pct(_radius, 42);
-
-        // Clip region for partial (once-per-second) seconds updates. It lies
-        // completely inside the inner halo circle, so clearing it with the
-        // halo color never leaves artifacts.
-        _secondsClipW = pct(_radius, 34);
-        _secondsClipH = pct(_radius, 22);
-        _secondsClipX = _cx - _secondsClipW / 2;
-        _secondsClipY = _secondsY - _secondsClipH / 2;
-
-        _labelSteps = WatchUi.loadResource(Rez.Strings.LabelSteps) as String;
-        _labelHeartRate = WatchUi.loadResource(Rez.Strings.LabelHeartRate) as String;
-        _labelBattery = WatchUi.loadResource(Rez.Strings.LabelBattery) as String;
-
         loadSettings();
+        computeLayout();
     }
 
     // Called when the watch face is shown.
     function onShow() as Void {
         loadSettings();
+        computeLayout();
         _isAwake = true;
     }
 
@@ -146,18 +146,11 @@ class AuroraView extends WatchUi.WatchFace {
         _showSeconds = readBool("ShowSeconds", false);
         _showStats = readBool("ShowStats", true);
         _timeFormat = readNumber("TimeFormat", 0);
-        _accentColor = readNumber("AccentColor", 0x2DE2C5);
+        _accentColor = readNumber("AccentColor", 0x11100C);
         _bgColor = readNumber("BackgroundColor", 0x000000);
 
-        // Derive the supporting palette from the accent and background colors
-        // so every theme stays coherent.
-        _primaryColor = 0xFFFFFF;
-        _secondaryColor = blendColor(0xB8C6D4, _bgColor, 88);
-        _trackColor = blendColor(_secondaryColor, _bgColor, 24);
-        _ringGlowColor = blendColor(_accentColor, _bgColor, 32);
-        _dividerColor = blendColor(_accentColor, _bgColor, 55);
-        _haloOuterColor = blendColor(_accentColor, _bgColor, 5);
-        _haloInnerColor = blendColor(_accentColor, _bgColor, 10);
+        _inkColor = _accentColor;
+        _ghostColor = blendColor(_inkColor, _lcdBgColor, 14);
     }
 
     private function readBool(key as String, fallback as Boolean) as Boolean {
@@ -176,37 +169,128 @@ class AuroraView extends WatchUi.WatchFace {
         return fallback;
     }
 
+    // Recomputes all geometry. Kept separate from onLayout so a ShowStats
+    // change can resize the LCD panel immediately on the next full redraw.
+    private function computeLayout() as Void {
+        if (_minDim <= 0) {
+            return;
+        }
+
+        _wordmarkTopY = _cy - pct(_radius, 71);
+        _wordmarkBottomY = _cy + pct(_radius, 71);
+
+        _panelW = pct(_minDim, 88);
+        _topRowH = pct(_panelW, 15);
+        _mainRowH = pct(_panelW, 30);
+        _bottomRowH = pct(_panelW, 14);
+        _panelH = _topRowH + _mainRowH + (_showStats ? _bottomRowH : 0);
+        _panelX = _cx - _panelW / 2;
+        _panelY = _cy - _panelH / 2;
+        _panelRadius = pct(_panelW, 5);
+        _colW = _panelW / 3;
+
+        _topRowY = _panelY;
+        _mainRowY = _panelY + _topRowH;
+        _bottomRowY = _mainRowY + _mainRowH;
+
+        // Seven-segment time geometry, derived from the panel scale.
+        _digitW = pct(_panelW, 13);
+        _digitH = pct(_panelW, 24);
+        _digitT = pct(_digitW, 20);
+        if (_digitT < 2) {
+            _digitT = 2;
+        }
+        _pitch = pct(_panelW, 17);
+        _extraGap = pct(_panelW, 5);
+        _timeStartX = _panelX + pct(_panelW, 3);
+        _timeY = _mainRowY + pct(_mainRowH, 10);
+
+        _colonW = pct(_panelW, 2);
+        if (_colonW < 2) {
+            _colonW = 2;
+        }
+        _colonX = _timeStartX + (3 * _pitch + _digitW + _extraGap) / 2 - _colonW / 2;
+        _colonTopY = _mainRowY + pct(_mainRowH, 25);
+        _colonBotY = _mainRowY + pct(_mainRowH, 65);
+
+        // Small seconds on the right side of the main row.
+        _secW = pct(_panelW, 5);
+        _secH = pct(_panelW, 10);
+        _secT = pct(_secW, 23);
+        if (_secT < 1) {
+            _secT = 1;
+        }
+        _secPitch = pct(_panelW, 6);
+        _secStartX = _panelX + pct(_panelW, 78);
+        _secY = _mainRowY + pct(_mainRowH, 7);
+
+        _ampmX = _panelX + _panelW - pct(_panelW, 2);
+        _ampmY = _mainRowY + pct(_mainRowH, 6);
+
+        _batteryW = pct(_panelW, 11);
+        _batteryH = pct(_panelW, 4);
+        if (_batteryH < 4) {
+            _batteryH = 4;
+        }
+        _batteryX = _panelX + pct(_panelW, 80);
+        _batteryY = _mainRowY + pct(_mainRowH, 75);
+
+        // Partial-update clip: covers both seconds digits plus a small margin.
+        // It stays completely inside the flat cream area of the panel.
+        _secondsClipX = _secStartX - 2;
+        _secondsClipY = _secY - 2;
+        _secondsClipW = _secPitch + _secW + 4;
+        _secondsClipH = _secH + 4;
+    }
+
     // ---------------------------------------------------------------- drawing
 
     // Full redraw: invoked once per minute in low-power mode, and whenever the
     // system requests a repaint.
     function onUpdate(dc as Dc) as Void {
         loadSettings();
+        computeLayout();
 
         var clock = System.getClockTime();
         var now = Time.now();
-        var date = Gregorian.info(now, Time.FORMAT_MEDIUM);
+        var weekdayInfo = Gregorian.info(now, Time.FORMAT_MEDIUM);
+        var dateInfo = Gregorian.info(now, Time.FORMAT_SHORT);
 
         dc.setColor(_bgColor, _bgColor);
         dc.clear();
 
-        // Soft concentric halos for depth on AMOLED displays.
-        dc.setColor(_haloOuterColor, _haloOuterColor);
-        dc.fillCircle(_cx, _cy, pct(_radius, 68));
-        dc.setColor(_haloInnerColor, _haloInnerColor);
-        dc.fillCircle(_cx, _cy, pct(_radius, 46));
+        // GARMIN / SPORTS wordmarks around the LCD panel.
+        drawSpacedText(dc, _cx, _wordmarkTopY, Graphics.FONT_SMALL, "GARMIN", _wordmarkColor);
+        drawSpacedText(dc, _cx, _wordmarkBottomY, Graphics.FONT_SMALL, "SPORTS", _wordmarkColor);
 
-        drawActivityRing(dc);
+        // Cream LCD panel.
+        dc.setColor(_lcdBgColor, _lcdBgColor);
+        dc.fillRoundedRectangle(_panelX, _panelY, _panelW, _panelH, _panelRadius);
+        dc.setColor(_inkColor, _lcdBgColor);
+        dc.setPenWidth(1);
+        dc.drawRoundedRectangle(_panelX, _panelY, _panelW, _panelH, _panelRadius);
 
-        drawDate(dc, date);
+        drawPanelGrid(dc);
+
+        drawWeatherCell(dc);
+        drawCaloriesCell(dc);
+        drawDateCell(dc, weekdayInfo, dateInfo);
+
         drawTime(dc, clock);
-
-        if (_showStats) {
-            drawStats(dc);
-        }
+        drawColon(dc);
 
         if (_showSeconds && _isAwake && _partialUpdatesAllowed) {
             drawSeconds(dc, clock);
+        }
+
+        drawAmPm(dc, clock);
+        drawBattery(dc, getBatteryPercent());
+        drawStatusIcons(dc);
+
+        if (_showStats) {
+            drawStepsCell(dc);
+            drawStressCell(dc);
+            drawHeartRateCell(dc);
         }
     }
 
@@ -218,7 +302,7 @@ class AuroraView extends WatchUi.WatchFace {
         }
 
         dc.setClip(_secondsClipX, _secondsClipY, _secondsClipW, _secondsClipH);
-        dc.setColor(_haloInnerColor, _haloInnerColor);
+        dc.setColor(_lcdBgColor, _lcdBgColor);
         dc.fillRectangle(_secondsClipX, _secondsClipY, _secondsClipW, _secondsClipH);
 
         var clock = System.getClockTime();
@@ -226,72 +310,225 @@ class AuroraView extends WatchUi.WatchFace {
         dc.clearClip();
     }
 
-    // Draws the step-goal progress ring around the edge.
-    private function drawActivityRing(dc as Dc) as Void {
-        var progress = getStepProgress();
+    // Row and column dividers inside the LCD panel.
+    private function drawPanelGrid(dc as Dc) as Void {
+        var lineW = pct(_panelW, 1);
+        if (lineW < 1) {
+            lineW = 1;
+        }
+        dc.setColor(_inkColor, _lcdBgColor);
+        dc.setPenWidth(lineW);
 
-        // Track (full circle).
-        dc.setColor(_trackColor, _trackColor);
-        dc.setPenWidth(_ringWidth);
-        dc.drawCircle(_cx, _cy, _ringRadius);
+        var left = _panelX + 1;
+        var right = _panelX + _panelW - 1;
 
-        if (progress <= 0.0) {
-            return;
+        dc.drawLine(left, _mainRowY, right, _mainRowY);
+
+        var topPad = pct(_topRowH, 10);
+        var vx1 = _panelX + _colW;
+        var vx2 = _panelX + 2 * _colW;
+        dc.drawLine(vx1, _topRowY + topPad, vx1, _mainRowY - topPad);
+        dc.drawLine(vx2, _topRowY + topPad, vx2, _mainRowY - topPad);
+
+        if (_showStats) {
+            dc.drawLine(left, _bottomRowY, right, _bottomRowY);
+            var botPad = pct(_bottomRowH, 10);
+            dc.drawLine(vx1, _bottomRowY + botPad, vx1, _bottomRowY + _bottomRowH - botPad);
+            dc.drawLine(vx2, _bottomRowY + botPad, vx2, _bottomRowY + _bottomRowH - botPad);
         }
 
-        var startAngle = 90.0; // 12 o'clock
-        var endAngle = 90.0 - (360.0 * progress);
-
-        if (progress >= 0.999) {
-            // Full circle: equal start/end angles draw the whole ring.
-            dc.setColor(_ringGlowColor, _ringGlowColor);
-            dc.setPenWidth(_ringWidth + _ringGlowWidth);
-            dc.drawCircle(_cx, _cy, _ringRadius);
-            dc.setColor(_accentColor, _accentColor);
-            dc.setPenWidth(_ringWidth);
-            dc.drawCircle(_cx, _cy, _ringRadius);
-        } else {
-            // Soft glow arc underneath, then the crisp accent arc on top.
-            dc.setColor(_ringGlowColor, _ringGlowColor);
-            dc.setPenWidth(_ringWidth + _ringGlowWidth);
-            dc.drawArc(_cx, _cy, _ringRadius, Graphics.ARC_CLOCKWISE, startAngle, endAngle);
-
-            dc.setColor(_accentColor, _accentColor);
-            dc.setPenWidth(_ringWidth);
-            dc.drawArc(_cx, _cy, _ringRadius, Graphics.ARC_CLOCKWISE, startAngle, endAngle);
-        }
+        dc.setPenWidth(1);
     }
 
-    // Date line: accent-colored weekday followed by a muted month/day.
-    private function drawDate(dc as Dc, info as Gregorian.Info) as Void {
-        var weekday = (info.day_of_week as String).toUpper();
-        var rest = (info.month as String) + " · " + info.day.toString();
-        var font = Graphics.FONT_TINY;
-        var gap = pct(_radius, 3);
+    // --------------------------------------------------------- top row cells
 
-        var weekdayWidth = dc.getTextWidthInPixels(weekday, font);
-        var restWidth = dc.getTextWidthInPixels(rest, font);
+    private function drawWeatherCell(dc as Dc) as Void {
+        var colX = _panelX;
+        var iconSize = pct(_topRowH, 52);
+        if (iconSize < 10) {
+            iconSize = 10;
+        }
+        var iconX = colX + pct(_colW, 8);
+        var iconY = _topRowY + (_topRowH - iconSize) / 2;
 
-        // Fall back to the smaller font if a localized date would be too wide
-        // for the ring (e.g. long month names on small screens).
-        var maxWidth = (_ringRadius - _ringWidth) * 2;
-        if (weekdayWidth + gap + restWidth > maxWidth) {
-            font = Graphics.FONT_XTINY;
-            weekdayWidth = dc.getTextWidthInPixels(weekday, font);
-            restWidth = dc.getTextWidthInPixels(rest, font);
+        var tempText = "--";
+        var kind = 2;
+
+        var conditions = Weather.getCurrentConditions();
+        if (conditions != null) {
+            var tempValue = conditions.temperature;
+            if (tempValue != null) {
+                var temp = (tempValue as Numeric).toFloat();
+                var deviceSettings = System.getDeviceSettings();
+                if (deviceSettings.temperatureUnits == System.UNIT_STATUTE) {
+                    temp = temp * 9.0 / 5.0 + 32.0;
+                }
+                tempText = roundFloat(temp).toString() + "°";
+            }
+            var conditionValue = conditions.condition;
+            if (conditionValue != null) {
+                kind = weatherKind(conditionValue as Number);
+            }
         }
 
-        var startX = _cx - (weekdayWidth + gap + restWidth) / 2;
-        var justify = Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER;
+        drawWeatherIcon(dc, kind, iconX, iconY, iconSize);
 
-        dc.setColor(_accentColor, _bgColor);
-        dc.drawText(startX, _dateY, font, weekday, justify);
-
-        dc.setColor(_secondaryColor, _bgColor);
-        dc.drawText(startX + weekdayWidth + gap, _dateY, font, rest, justify);
+        var textX = iconX + iconSize + pct(_colW, 4);
+        var maxW = colX + _colW - pct(_colW, 4) - textX;
+        var font = fitFont(dc, tempText, maxW, Graphics.FONT_TINY, Graphics.FONT_XTINY);
+        dc.setColor(_inkColor, _lcdBgColor);
+        dc.drawText(
+            textX,
+            _topRowY + _topRowH / 2,
+            font,
+            tempText,
+            Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER
+        );
     }
 
-    // Large centered time. 12-hour mode appends a small AM/PM suffix.
+    private function drawCaloriesCell(dc as Dc) as Void {
+        var colX = _panelX + _colW;
+        var iconSize = pct(_topRowH, 46);
+        if (iconSize < 10) {
+            iconSize = 10;
+        }
+        var iconX = colX + pct(_colW, 7);
+        var iconY = _topRowY + (_topRowH - iconSize) / 2;
+        drawFlame(dc, iconX, iconY, iconSize);
+
+        var activeText = formatCalories(getActiveCalories());
+        var totalText = formatCalories(getTotalCalories());
+        var centerX = colX + pct(_colW, 64);
+        var maxW = pct(_colW, 60);
+        var topY = _topRowY + pct(_topRowH, 28);
+        var botY = _topRowY + pct(_topRowH, 72);
+
+        var activeFont = fitFont(dc, activeText, maxW, Graphics.FONT_XTINY, Graphics.FONT_XTINY);
+        var totalFont = fitFont(dc, totalText, maxW, Graphics.FONT_XTINY, Graphics.FONT_XTINY);
+
+        dc.setColor(_inkColor, _lcdBgColor);
+        dc.drawText(
+            centerX,
+            topY,
+            activeFont,
+            activeText,
+            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER
+        );
+        dc.drawText(
+            centerX,
+            botY,
+            totalFont,
+            totalText,
+            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER
+        );
+    }
+
+    private function drawDateCell(dc as Dc, weekdayInfo as Gregorian.Info, dateInfo as Gregorian.Info) as Void {
+        var colX = _panelX + 2 * _colW;
+        var centerX = colX + _colW / 2;
+
+        var weekday = (weekdayInfo.day_of_week as String).toUpper();
+        var month = dateInfo.month as Number;
+        var day = dateInfo.day as Number;
+        var dateText = month.format("%02d") + "-" + day.format("%02d");
+
+        var maxW = pct(_colW, 86);
+        var weekdayFont = fitFont(dc, weekday, maxW, Graphics.FONT_XTINY, Graphics.FONT_XTINY);
+        var dateFont = fitFont(dc, dateText, maxW, Graphics.FONT_XTINY, Graphics.FONT_XTINY);
+        var topY = _topRowY + pct(_topRowH, 28);
+        var botY = _topRowY + pct(_topRowH, 72);
+
+        dc.setColor(_inkColor, _lcdBgColor);
+        dc.drawText(
+            centerX,
+            topY,
+            weekdayFont,
+            weekday,
+            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER
+        );
+        dc.drawText(
+            centerX,
+            botY,
+            dateFont,
+            dateText,
+            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER
+        );
+    }
+
+    // -------------------------------------------------------- bottom row cells
+
+    private function drawStepsCell(dc as Dc) as Void {
+        var colX = _panelX;
+        var iconSize = pct(_bottomRowH, 52);
+        if (iconSize < 10) {
+            iconSize = 10;
+        }
+        var iconX = colX + pct(_colW, 7);
+        var iconY = _bottomRowY + (_bottomRowH - iconSize) / 2;
+        drawFootprint(dc, iconX, iconY, iconSize);
+
+        var text = getStepCount().toString();
+        var textX = iconX + iconSize + pct(_colW, 3);
+        var maxW = colX + _colW - pct(_colW, 4) - textX;
+        var font = fitFont(dc, text, maxW, Graphics.FONT_TINY, Graphics.FONT_XTINY);
+        dc.setColor(_inkColor, _lcdBgColor);
+        dc.drawText(
+            textX,
+            _bottomRowY + _bottomRowH / 2,
+            font,
+            text,
+            Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER
+        );
+    }
+
+    private function drawStressCell(dc as Dc) as Void {
+        var colX = _panelX + _colW;
+        var iconSize = pct(_bottomRowH, 54);
+        if (iconSize < 10) {
+            iconSize = 10;
+        }
+        var iconX = colX + pct(_colW, 7);
+        var iconY = _bottomRowY + (_bottomRowH - iconSize) / 2;
+        drawGauge(dc, iconX, iconY, iconSize);
+
+        var text = getStressText();
+        var textX = iconX + iconSize + pct(_colW, 3);
+        var maxW = colX + _colW - pct(_colW, 4) - textX;
+        var font = fitFont(dc, text, maxW, Graphics.FONT_TINY, Graphics.FONT_XTINY);
+        dc.setColor(_inkColor, _lcdBgColor);
+        dc.drawText(
+            textX,
+            _bottomRowY + _bottomRowH / 2,
+            font,
+            text,
+            Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER
+        );
+    }
+
+    private function drawHeartRateCell(dc as Dc) as Void {
+        var colX = _panelX + 2 * _colW;
+        var iconW = pct(_colW, 26);
+        var iconH = pct(_bottomRowH, 40);
+        var iconX = colX + pct(_colW, 6);
+        var iconY = _bottomRowY + (_bottomRowH - iconH) / 2;
+        drawEcg(dc, iconX, iconY, iconW, iconH);
+
+        var text = formatHeartRate();
+        var textX = iconX + iconW + pct(_colW, 4);
+        var maxW = colX + _colW - pct(_colW, 4) - textX;
+        var font = fitFont(dc, text, maxW, Graphics.FONT_TINY, Graphics.FONT_XTINY);
+        dc.setColor(_inkColor, _lcdBgColor);
+        dc.drawText(
+            textX,
+            _bottomRowY + _bottomRowH / 2,
+            font,
+            text,
+            Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER
+        );
+    }
+
+    // ------------------------------------------------------------- time digits
+
     private function drawTime(dc as Dc, clock as System.ClockTime) as Void {
         var hour = clock.hour;
         var minute = clock.min;
@@ -306,117 +543,522 @@ class AuroraView extends WatchUi.WatchFace {
             is24Hour = settings.is24Hour;
         }
 
-        var timeText;
-        var suffix = "";
+        var d0 = 0;
+        var d1 = 0;
+        var d2 = minute / 10;
+        var d3 = minute % 10;
 
         if (is24Hour) {
-            timeText = hour.format("%02d") + ":" + minute.format("%02d");
+            d0 = hour / 10;
+            d1 = hour % 10;
         } else {
             var hour12 = hour % 12;
             if (hour12 == 0) {
                 hour12 = 12;
             }
-            timeText = hour12.toString() + ":" + minute.format("%02d");
-            suffix = hour < 12 ? "AM" : "PM";
+            if (hour12 >= 10) {
+                d0 = hour12 / 10;
+            } else {
+                d0 = -1;
+            }
+            d1 = hour12 % 10;
         }
 
-        var font = Graphics.FONT_LARGE;
-        var timeWidth = dc.getTextWidthInPixels(timeText, font);
+        var x0 = _timeStartX;
+        var x1 = x0 + _pitch;
+        var x2 = x1 + _pitch + _extraGap;
+        var x3 = x2 + _pitch;
 
-        dc.setColor(_primaryColor, _bgColor);
-        dc.drawText(
-            _cx,
-            _timeY,
-            font,
-            timeText,
-            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER
-        );
-
-        if (suffix.length() > 0) {
-            var suffixFont = Graphics.FONT_XTINY;
-            var suffixX = _cx + timeWidth / 2 + pct(_radius, 2);
-            var suffixY = _timeY + pct(_radius, 5);
-            dc.setColor(_accentColor, _bgColor);
-            dc.drawText(
-                suffixX,
-                suffixY,
-                suffixFont,
-                suffix,
-                Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER
-            );
-        }
+        drawDigit(dc, x0, _timeY, _digitW, _digitH, _digitT, d0);
+        drawDigit(dc, x1, _timeY, _digitW, _digitH, _digitT, d1);
+        drawDigit(dc, x2, _timeY, _digitW, _digitH, _digitT, d2);
+        drawDigit(dc, x3, _timeY, _digitW, _digitH, _digitT, d3);
     }
 
-    // Seconds readout centered under the time (drawn in full and partial updates).
+    private function drawColon(dc as Dc) as Void {
+        dc.setColor(_inkColor, _lcdBgColor);
+        var radius = _colonW / 3;
+        if (radius < 1) {
+            radius = 1;
+        }
+        dc.fillRoundedRectangle(_colonX, _colonTopY, _colonW, _colonW, radius);
+        dc.fillRoundedRectangle(_colonX, _colonBotY, _colonW, _colonW, radius);
+    }
+
     private function drawSeconds(dc as Dc, clock as System.ClockTime) as Void {
-        dc.setColor(_accentColor, _bgColor);
+        var sec = clock.sec;
+        var d0 = sec / 10;
+        var d1 = sec % 10;
+        drawDigit(dc, _secStartX, _secY, _secW, _secH, _secT, d0);
+        drawDigit(dc, _secStartX + _secPitch, _secY, _secW, _secH, _secT, d1);
+    }
+
+    private function drawAmPm(dc as Dc, clock as System.ClockTime) as Void {
+        var is24Hour = true;
+        if (_timeFormat == 2) {
+            is24Hour = false;
+        } else if (_timeFormat == 1) {
+            is24Hour = true;
+        } else {
+            is24Hour = System.getDeviceSettings().is24Hour;
+        }
+        if (is24Hour) {
+            return;
+        }
+
+        var isAm = clock.hour < 12;
+        var fontH = dc.getFontHeight(Graphics.FONT_XTINY);
+        var y1 = _ampmY + fontH / 2;
+        var y2 = y1 + fontH;
+
+        dc.setColor(isAm ? _inkColor : _ghostColor, _lcdBgColor);
         dc.drawText(
-            _cx,
-            _secondsY,
+            _ampmX,
+            y1,
             Graphics.FONT_XTINY,
-            clock.sec.format("%02d"),
-            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER
+            "AM",
+            Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER
+        );
+        dc.setColor(isAm ? _ghostColor : _inkColor, _lcdBgColor);
+        dc.drawText(
+            _ampmX,
+            y2,
+            Graphics.FONT_XTINY,
+            "PM",
+            Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER
         );
     }
 
-    // Divider plus three stat columns: steps, heart rate, battery.
-    private function drawStats(dc as Dc) as Void {
-        var dividerHalf = pct(_radius, 16);
-        var dividerPen = (_minDim / 200).toNumber();
-        if (dividerPen < 2) {
-            dividerPen = 2;
-        }
-        dc.setColor(_dividerColor, _dividerColor);
-        dc.setPenWidth(dividerPen);
-        dc.drawLine(_cx - dividerHalf, _dividerY, _cx + dividerHalf, _dividerY);
-
-        var valueFont = Graphics.FONT_SMALL;
-        var labelFont = Graphics.FONT_XTINY;
-
-        // --- Steps ---
-        var stepsText = formatSteps(getStepCount());
-        drawStatColumn(dc, _cx - _columnOffset, _accentColor, stepsText, _labelSteps,
-            valueFont, labelFont);
-
-        // --- Heart rate ---
-        var heartRateText = formatHeartRate();
-        drawStatColumn(dc, _cx, _primaryColor, heartRateText, _labelHeartRate,
-            valueFont, labelFont);
-
-        // --- Battery ---
-        var battery = getBatteryPercent();
-        var batteryColor = battery <= 20 ? 0xFF6B6B : _primaryColor;
-        var batteryText = battery.toString() + "%";
-        drawStatColumn(dc, _cx + _columnOffset, batteryColor, batteryText, _labelBattery,
-            valueFont, labelFont);
-    }
-
-    private function drawStatColumn(
+    // Draws one seven-segment digit (or nothing for digit < 0).
+    private function drawDigit(
         dc as Dc,
         x as Number,
-        valueColor as Number,
-        valueText as String,
-        labelText as String,
-        valueFont as Graphics.FontType,
-        labelFont as Graphics.FontType
+        y as Number,
+        w as Number,
+        h as Number,
+        t as Number,
+        digit as Number
     ) as Void {
-        dc.setColor(valueColor, _bgColor);
-        dc.drawText(
-            x,
-            _statsValueY,
-            valueFont,
-            valueText,
-            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER
-        );
+        if (digit < 0 || digit > 9) {
+            return;
+        }
 
-        dc.setColor(_secondaryColor, _bgColor);
-        dc.drawText(
-            x,
-            _statsLabelY,
-            labelFont,
-            labelText,
-            Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER
-        );
+        var masks = [63, 6, 91, 79, 102, 109, 125, 7, 127, 111];
+        var mask = masks[digit];
+
+        for (var segment = 0; segment < 7; segment++) {
+            var on = (mask & (1 << segment)) != 0;
+            dc.setColor(on ? _inkColor : _ghostColor, _lcdBgColor);
+            drawSegment(dc, segment, x, y, w, h, t);
+        }
+    }
+
+    // One flared trapezoid segment. Coordinates mirror the design's SVG
+    // polygon generator, with segment index 0=A (top) ... 6=G (middle).
+    private function drawSegment(
+        dc as Dc,
+        segment as Number,
+        x as Number,
+        y as Number,
+        w as Number,
+        h as Number,
+        t as Number
+    ) as Void {
+        var wf = w.toFloat();
+        var hf = h.toFloat();
+        var tf = t.toFloat();
+        var g = maxFloat(1.5, tf * 0.14);
+        var halfH = hf / 2.0;
+        var halfT = tf / 2.0;
+        var barSlide = tf * 0.3;
+        var sideSlide = tf * 0.22;
+        var leftTip = halfT + g;
+        var rightTip = wf - halfT - g;
+        var topTip = halfT + g;
+
+        var ox = x.toFloat();
+        var oy = y.toFloat();
+
+        if (segment == 0) {
+            // A — top horizontal
+            dc.fillPolygon([
+                [ox + leftTip - barSlide, oy + halfT - barSlide],
+                [ox + tf + g - 2.0 * barSlide, oy],
+                [ox + wf - tf - g + 2.0 * barSlide, oy],
+                [ox + rightTip + barSlide, oy + halfT - barSlide],
+                [ox + wf - tf - g, oy + tf],
+                [ox + tf + g, oy + tf]
+            ]);
+        } else if (segment == 1) {
+            // B — upper right vertical
+            dc.fillPolygon([
+                [ox + wf - halfT + sideSlide, oy + topTip - sideSlide],
+                [ox + wf, oy + tf + g - 2.0 * sideSlide],
+                [ox + wf, oy + halfH - g - halfT + 2.0 * sideSlide],
+                [ox + wf - halfT + sideSlide, oy + halfH - g + sideSlide],
+                [ox + wf - tf, oy + halfH - g - halfT],
+                [ox + wf - tf, oy + tf + g]
+            ]);
+        } else if (segment == 2) {
+            // C — lower right vertical
+            dc.fillPolygon([
+                [ox + wf - halfT + sideSlide, oy + halfH + g - sideSlide],
+                [ox + wf, oy + halfH + g + halfT - 2.0 * sideSlide],
+                [ox + wf, oy + hf - tf - g + 2.0 * sideSlide],
+                [ox + wf - halfT + sideSlide, oy + hf - halfT - g + sideSlide],
+                [ox + wf - tf, oy + hf - tf - g],
+                [ox + wf - tf, oy + halfH + g + halfT]
+            ]);
+        } else if (segment == 3) {
+            // D — bottom horizontal
+            dc.fillPolygon([
+                [ox + leftTip - barSlide, oy + hf - halfT + barSlide],
+                [ox + tf + g, oy + hf - tf],
+                [ox + wf - tf - g, oy + hf - tf],
+                [ox + rightTip + barSlide, oy + hf - halfT + barSlide],
+                [ox + wf - tf - g + 2.0 * barSlide, oy + hf],
+                [ox + tf + g - 2.0 * barSlide, oy + hf]
+            ]);
+        } else if (segment == 4) {
+            // E — lower left vertical
+            dc.fillPolygon([
+                [ox + halfT - sideSlide, oy + halfH + g - sideSlide],
+                [ox + tf, oy + halfH + g + halfT],
+                [ox + tf, oy + hf - tf - g],
+                [ox + halfT - sideSlide, oy + hf - halfT - g + sideSlide],
+                [ox, oy + hf - tf - g + 2.0 * sideSlide],
+                [ox, oy + halfH + g + halfT - 2.0 * sideSlide]
+            ]);
+        } else if (segment == 5) {
+            // F — upper left vertical
+            dc.fillPolygon([
+                [ox + halfT - sideSlide, oy + topTip - sideSlide],
+                [ox + tf, oy + tf + g],
+                [ox + tf, oy + halfH - g - halfT],
+                [ox + halfT - sideSlide, oy + halfH - g + sideSlide],
+                [ox, oy + halfH - g - halfT + 2.0 * sideSlide],
+                [ox, oy + tf + g - 2.0 * sideSlide]
+            ]);
+        } else {
+            // G — middle horizontal
+            dc.fillPolygon([
+                [ox + leftTip, oy + halfH],
+                [ox + tf + g, oy + halfH - halfT],
+                [ox + wf - tf - g, oy + halfH - halfT],
+                [ox + rightTip, oy + halfH],
+                [ox + wf - tf - g, oy + halfH + halfT],
+                [ox + tf + g, oy + halfH + halfT]
+            ]);
+        }
+    }
+
+    // ---------------------------------------------------------- status widgets
+
+    private function drawBattery(dc as Dc, percent as Number) as Void {
+        var x = _batteryX;
+        var y = _batteryY;
+        var w = _batteryW;
+        var h = _batteryH;
+        var nubW = pct(w, 9);
+        if (nubW < 2) {
+            nubW = 2;
+        }
+        var gap = 1;
+        var bodyW = w - nubW - gap;
+        var pen = pct(h, 18);
+        if (pen < 1) {
+            pen = 1;
+        }
+        var color = percent <= 20 ? _lowBatteryColor : _inkColor;
+
+        dc.setColor(color, _lcdBgColor);
+        dc.setPenWidth(pen);
+        dc.drawRoundedRectangle(x, y, bodyW, h, maxInt(1, pct(h, 20)));
+
+        var nubH = pct(h, 45);
+        if (nubH < 2) {
+            nubH = 2;
+        }
+        dc.fillRectangle(x + bodyW + gap, y + (h - nubH) / 2, nubW, nubH);
+
+        var innerX = x + pen + 1;
+        var innerY = y + pen + 1;
+        var innerW = bodyW - 2 * (pen + 1);
+        var innerH = h - 2 * (pen + 1);
+        if (innerW > 0 && innerH > 0 && percent > 0) {
+            var fillW = (innerW * percent / 100).toNumber();
+            if (fillW < 1) {
+                fillW = 1;
+            }
+            if (fillW > innerW) {
+                fillW = innerW;
+            }
+            dc.fillRectangle(innerX, innerY, fillW, innerH);
+        }
+        dc.setPenWidth(1);
+    }
+
+    private function drawStatusIcons(dc as Dc) as Void {
+        var deviceSettings = System.getDeviceSettings();
+        var iconSize = pct(_panelW, 4);
+        if (iconSize < 8) {
+            iconSize = 8;
+        }
+        var iconY = _batteryY - iconSize - 1;
+        var iconX = _batteryX;
+
+        if (deviceSettings.alarmCount > 0) {
+            drawAlarmIcon(dc, iconX, iconY, iconSize);
+            iconX += iconSize + 2;
+        }
+        if (deviceSettings.notificationCount > 0) {
+            drawEnvelopeIcon(dc, iconX, iconY, iconSize);
+        }
+    }
+
+    private function drawAlarmIcon(dc as Dc, x as Number, y as Number, s as Number) as Void {
+        var cx = x + s / 2;
+        var cy = y + s / 2;
+        var r = pct(s, 38);
+        if (r < 3) {
+            r = 3;
+        }
+        dc.setColor(_inkColor, _lcdBgColor);
+        dc.setPenWidth(1);
+        dc.drawCircle(cx, cy, r);
+        dc.drawLine(cx, cy, cx, cy - pct(r, 65));
+        dc.drawLine(cx, cy, cx + pct(r, 55), cy + pct(r, 35));
+    }
+
+    private function drawEnvelopeIcon(dc as Dc, x as Number, y as Number, s as Number) as Void {
+        var top = y + pct(s, 15);
+        var bodyH = pct(s, 70);
+        var cx = x + s / 2;
+        dc.setColor(_inkColor, _lcdBgColor);
+        dc.setPenWidth(1);
+        dc.drawRectangle(x, top, s, bodyH);
+        dc.drawLine(x, top, cx, top + pct(bodyH, 55));
+        dc.drawLine(x + s, top, cx, top + pct(bodyH, 55));
+    }
+
+    // -------------------------------------------------------------- icon art
+
+    private function drawWeatherIcon(dc as Dc, kind as Number, x as Number, y as Number, s as Number) as Void {
+        var cx = x + s / 2;
+        var cy = y + s / 2;
+
+        if (kind == 0) {
+            // Sunny
+            drawSun(dc, cx, cy, s);
+        } else if (kind == 1) {
+            // Partly cloudy: sun behind a cloud, with a cream gap around cloud.
+            drawSun(dc, x + pct(s, 34), y + pct(s, 36), pct(s, 64));
+            var cloudCx = cx + pct(s, 6);
+            var cloudCy = cy + pct(s, 14);
+            drawCloud(dc, cloudCx, cloudCy, pct(s, 88), _lcdBgColor);
+            drawCloud(dc, cloudCx, cloudCy, pct(s, 72), _inkColor);
+        } else if (kind == 3) {
+            // Rain
+            var cloudCy = y + pct(s, 36);
+            drawCloud(dc, cx, cloudCy, pct(s, 86), _inkColor);
+            dc.setColor(_inkColor, _lcdBgColor);
+            dc.setPenWidth(maxInt(1, pct(s, 8)));
+            var dropTop = y + pct(s, 72);
+            var dropBot = y + pct(s, 92);
+            dc.drawLine(cx - pct(s, 22), dropTop, cx - pct(s, 28), dropBot);
+            dc.drawLine(cx, dropTop, cx - pct(s, 6), dropBot);
+            dc.drawLine(cx + pct(s, 22), dropTop, cx + pct(s, 16), dropBot);
+        } else if (kind == 4) {
+            // Pouring rain
+            var cloudCy = y + pct(s, 34);
+            drawCloud(dc, cx, cloudCy, pct(s, 86), _inkColor);
+            dc.setColor(_inkColor, _lcdBgColor);
+            dc.setPenWidth(maxInt(1, pct(s, 8)));
+            var dropTop = y + pct(s, 68);
+            var dropBot = y + pct(s, 97);
+            dc.drawLine(cx - pct(s, 28), dropTop, cx - pct(s, 36), dropBot);
+            dc.drawLine(cx - pct(s, 8), dropTop, cx - pct(s, 16), dropBot);
+            dc.drawLine(cx + pct(s, 12), dropTop, cx + pct(s, 4), dropBot);
+            dc.drawLine(cx + pct(s, 32), dropTop, cx + pct(s, 24), dropBot);
+        } else if (kind == 5) {
+            // Snow
+            var cloudCy = y + pct(s, 34);
+            drawCloud(dc, cx, cloudCy, pct(s, 86), _inkColor);
+            dc.setColor(_inkColor, _lcdBgColor);
+            var flakeY = y + pct(s, 84);
+            var flakeR = pct(s, 7);
+            if (flakeR < 1) {
+                flakeR = 1;
+            }
+            dc.fillCircle(cx - pct(s, 24), flakeY, flakeR);
+            dc.fillCircle(cx, flakeY + pct(s, 4), flakeR);
+            dc.fillCircle(cx + pct(s, 24), flakeY, flakeR);
+        } else if (kind == 6) {
+            // Thunderstorm
+            var cloudCy = y + pct(s, 34);
+            drawCloud(dc, cx, cloudCy, pct(s, 86), _inkColor);
+            dc.setColor(_inkColor, _lcdBgColor);
+            dc.fillPolygon([
+                [cx + pct(s, 2), y + pct(s, 62)],
+                [cx - pct(s, 14), y + pct(s, 82)],
+                [cx - pct(s, 2), y + pct(s, 82)],
+                [cx - pct(s, 8), y + pct(s, 100)],
+                [cx + pct(s, 16), y + pct(s, 76)],
+                [cx + pct(s, 4), y + pct(s, 76)],
+                [cx + pct(s, 12), y + pct(s, 62)]
+            ]);
+        } else if (kind == 7) {
+            // Fog / haze
+            drawCloud(dc, cx, y + pct(s, 32), pct(s, 86), _inkColor);
+            dc.setColor(_inkColor, _lcdBgColor);
+            dc.setPenWidth(maxInt(1, pct(s, 8)));
+            dc.drawLine(x + pct(s, 10), y + pct(s, 68), x + pct(s, 90), y + pct(s, 68));
+            dc.drawLine(x + pct(s, 18), y + pct(s, 82), x + pct(s, 82), y + pct(s, 82));
+            dc.drawLine(x + pct(s, 8), y + pct(s, 96), x + pct(s, 90), y + pct(s, 96));
+        } else {
+            // Cloudy / unknown
+            drawCloud(dc, cx, cy, pct(s, 90), _inkColor);
+        }
+        dc.setPenWidth(1);
+    }
+
+    private function drawSun(dc as Dc, cx as Number, cy as Number, s as Number) as Void {
+        dc.setColor(_inkColor, _lcdBgColor);
+        dc.fillCircle(cx, cy, pct(s, 27));
+        dc.setPenWidth(maxInt(1, pct(s, 8)));
+        var r1 = pct(s, 36);
+        var r2 = pct(s, 48);
+        dc.drawLine(cx - r2, cy, cx - r1, cy);
+        dc.drawLine(cx + r1, cy, cx + r2, cy);
+        dc.drawLine(cx, cy - r2, cx, cy - r1);
+        dc.drawLine(cx, cy + r1, cx, cy + r2);
+        var d1 = pct(s, 25);
+        var d2 = pct(s, 34);
+        dc.drawLine(cx - d2, cy - d2, cx - d1, cy - d1);
+        dc.drawLine(cx + d1, cy - d1, cx + d2, cy - d2);
+        dc.drawLine(cx - d2, cy + d2, cx - d1, cy + d1);
+        dc.drawLine(cx + d1, cy + d1, cx + d2, cy + d2);
+    }
+
+    private function drawCloud(dc as Dc, cx as Number, cy as Number, w as Number, color as Number) as Void {
+        var h = pct(w, 62);
+        var left = cx - w / 2;
+        var top = cy - h / 2;
+        dc.setColor(color, color);
+        dc.fillRoundedRectangle(left, top + pct(h, 42), w, pct(h, 53), pct(h, 24));
+        dc.fillCircle(left + pct(w, 27), top + pct(h, 58), pct(h, 30));
+        dc.fillCircle(left + pct(w, 50), top + pct(h, 34), pct(h, 36));
+        dc.fillCircle(left + pct(w, 73), top + pct(h, 58), pct(h, 32));
+    }
+
+    private function drawFlame(dc as Dc, x as Number, y as Number, s as Number) as Void {
+        var w = s;
+        var h = s;
+        dc.setColor(_inkColor, _lcdBgColor);
+        dc.fillPolygon([
+            [x + pct(w, 50), y],
+            [x + pct(w, 68), y + pct(h, 24)],
+            [x + pct(w, 63), y + pct(h, 43)],
+            [x + pct(w, 80), y + pct(h, 34)],
+            [x + pct(w, 90), y + pct(h, 64)],
+            [x + pct(w, 78), y + pct(h, 90)],
+            [x + pct(w, 50), y + h],
+            [x + pct(w, 22), y + pct(h, 90)],
+            [x + pct(w, 10), y + pct(h, 64)],
+            [x + pct(w, 20), y + pct(h, 40)],
+            [x + pct(w, 35), y + pct(h, 52)],
+            [x + pct(w, 35), y + pct(h, 25)]
+        ]);
+        dc.setColor(_lcdBgColor, _lcdBgColor);
+        dc.fillPolygon([
+            [x + pct(w, 50), y + pct(h, 50)],
+            [x + pct(w, 62), y + pct(h, 72)],
+            [x + pct(w, 55), y + pct(h, 90)],
+            [x + pct(w, 45), y + pct(h, 90)],
+            [x + pct(w, 38), y + pct(h, 72)]
+        ]);
+    }
+
+    private function drawFootprint(dc as Dc, x as Number, y as Number, s as Number) as Void {
+        var cx = x + s / 2;
+        dc.setColor(_inkColor, _lcdBgColor);
+        // Forefoot / sole and heel.
+        dc.fillEllipse(cx, y + pct(s, 36), pct(s, 30), pct(s, 32));
+        dc.fillEllipse(cx, y + pct(s, 79), pct(s, 24), pct(s, 19));
+        // Small toe marks.
+        dc.fillCircle(cx - pct(s, 30), y + pct(s, 24), pct(s, 8));
+        dc.fillCircle(cx - pct(s, 30), y + pct(s, 48), pct(s, 8));
+        dc.fillCircle(cx - pct(s, 30), y + pct(s, 70), pct(s, 8));
+    }
+
+    private function drawGauge(dc as Dc, x as Number, y as Number, s as Number) as Void {
+        var cx = x + s / 2;
+        var cy = y + pct(s, 58);
+        var r = pct(s, 38);
+        dc.setColor(_inkColor, _lcdBgColor);
+        dc.setPenWidth(maxInt(1, pct(s, 11)));
+        dc.drawArc(cx, cy, r, Graphics.ARC_CLOCKWISE, 180.0, 0.0);
+        dc.setPenWidth(maxInt(1, pct(s, 8)));
+        dc.drawLine(cx, cy, cx + pct(r, 55), cy - pct(r, 55));
+        dc.fillCircle(cx, cy, maxInt(1, pct(s, 9)));
+        dc.setPenWidth(1);
+    }
+
+    private function drawEcg(dc as Dc, x as Number, y as Number, w as Number, h as Number) as Void {
+        dc.setColor(_inkColor, _lcdBgColor);
+        dc.setPenWidth(maxInt(1, pct(h, 16)));
+        var baseY = y + pct(h, 58);
+        var x0 = x;
+        var x1 = x + pct(w, 20);
+        var x2 = x + pct(w, 32);
+        var x3 = x + pct(w, 44);
+        var x4 = x + pct(w, 56);
+        var x5 = x + pct(w, 68);
+        var x6 = x + pct(w, 80);
+        var x7 = x + w;
+        dc.drawLine(x0, baseY, x1, baseY);
+        dc.drawLine(x1, baseY, x2, y + pct(h, 15));
+        dc.drawLine(x2, y + pct(h, 15), x3, y + pct(h, 95));
+        dc.drawLine(x3, y + pct(h, 95), x4, y + pct(h, 5));
+        dc.drawLine(x4, y + pct(h, 5), x5, y + pct(h, 95));
+        dc.drawLine(x5, y + pct(h, 95), x6, baseY);
+        dc.drawLine(x6, baseY, x7, baseY);
+        dc.setPenWidth(1);
+    }
+
+    // ------------------------------------------------------------- wordmarks
+
+    private function drawSpacedText(
+        dc as Dc,
+        centerX as Number,
+        centerY as Number,
+        font as Graphics.FontType,
+        text as String,
+        color as Number
+    ) as Void {
+        var spacing = maxInt(1, pct(_minDim, 1));
+        var total = 0;
+        var count = text.length();
+        for (var i = 0; i < count; i++) {
+            var ch = text.substring(i, i + 1) as String;
+            total += dc.getTextWidthInPixels(ch, font) + spacing;
+        }
+        total -= spacing;
+
+        var x = centerX - total / 2;
+        dc.setColor(color, _bgColor);
+        for (var i = 0; i < count; i++) {
+            var ch = text.substring(i, i + 1) as String;
+            var chWidth = dc.getTextWidthInPixels(ch, font);
+            dc.drawText(
+                x,
+                centerY,
+                font,
+                ch,
+                Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER
+            );
+            x += chWidth + spacing;
+        }
     }
 
     // ------------------------------------------------------------------ data
@@ -430,46 +1072,41 @@ class AuroraView extends WatchUi.WatchFace {
         return 0;
     }
 
-    private function getStepProgress() as Float {
+    private function getTotalCalories() as Number {
         var info = ActivityMonitor.getInfo();
-        var stepsValue = info.steps;
-        var goalValue = info.stepGoal;
-
-        if (stepsValue == null || goalValue == null) {
-            return 0.0;
+        var calories = info.calories;
+        if (calories != null) {
+            return calories as Number;
         }
-
-        var steps = stepsValue as Number;
-        var goal = goalValue as Number;
-        if (goal <= 0) {
-            return 0.0;
-        }
-
-        var progress = steps.toFloat() / goal.toFloat();
-        if (progress < 0.0) {
-            return 0.0;
-        }
-        if (progress > 1.0) {
-            return 1.0;
-        }
-        return progress;
+        return 0;
     }
 
-    // Compact step display: 8420 -> "8.4k", 8000 -> "8k", 12345 -> "12k",
-    // 950 -> "950". Values >= 10000 drop the decimal to fit small screens.
-    private function formatSteps(steps as Number) as String {
-        if (steps >= 10000) {
-            return (steps / 1000).toNumber().toString() + "k";
+    private function getActiveCalories() as Number {
+        var info = Activity.getActivityInfo();
+        var calories = info.calories;
+        if (calories != null) {
+            return calories as Number;
         }
-        if (steps >= 1000) {
-            var thousands = (steps / 1000).toNumber();
-            var tenths = ((steps % 1000) / 100).toNumber();
-            if (tenths == 0) {
-                return thousands.toString() + "k";
+        return 0;
+    }
+
+    private function formatCalories(value as Number) as String {
+        if (value >= 100000) {
+            return (value / 1000).toNumber().toString() + "k";
+        }
+        return value.toString();
+    }
+
+    private function getStressText() as String {
+        var info = ActivityMonitor.getInfo();
+        var stress = info.stressScore;
+        if (stress != null) {
+            var value = stress as Number;
+            if (value >= 0 && value <= 100) {
+                return value.toString();
             }
-            return thousands.toString() + "." + tenths.toString() + "k";
         }
-        return steps.toString();
+        return "--";
     }
 
     private function formatHeartRate() as String {
@@ -495,11 +1132,74 @@ class AuroraView extends WatchUi.WatchFace {
         return battery;
     }
 
+    // Maps a Weather.CONDITION_* number to one of our icon shapes.
+    private function weatherKind(condition as Number) as Number {
+        // 0 sunny, 1 partly cloudy, 2 cloudy, 3 rain, 4 pouring,
+        // 5 snow, 6 storm, 7 fog/haze
+        if (condition == 0 || condition == 22 || condition == 23 || condition == 40) {
+            return 0;
+        }
+        if (condition == 1 || condition == 27 || condition == 43 || condition == 44
+            || condition == 45 || condition == 46 || condition == 47 || condition == 52) {
+            return 1;
+        }
+        if (condition == 6 || condition == 12 || condition == 28 || condition == 32
+            || condition == 41 || condition == 42) {
+            return 6;
+        }
+        if (condition == 10 || condition == 15 || condition == 26) {
+            return 4;
+        }
+        if (condition == 3 || condition == 11 || condition == 13 || condition == 14
+            || condition == 21 || condition == 24 || condition == 25 || condition == 31
+            || condition == 49 || condition == 50) {
+            return 3;
+        }
+        if (condition == 4 || condition == 16 || condition == 17 || condition == 18
+            || condition == 19 || condition == 48 || condition == 51) {
+            return 5;
+        }
+        if (condition == 8 || condition == 9 || condition == 29 || condition == 30
+            || condition == 33 || condition == 34 || condition == 35 || condition == 36
+            || condition == 37 || condition == 38 || condition == 39) {
+            return 7;
+        }
+        return 2;
+    }
+
     // --------------------------------------------------------------- helpers
 
     // Integer percentage of a value (rounded toward zero).
     private function pct(value as Number, percent as Number) as Number {
         return ((value * percent) / 100).toNumber();
+    }
+
+    private function maxInt(a as Number, b as Number) as Number {
+        return a > b ? a : b;
+    }
+
+    private function maxFloat(a as Float, b as Float) as Float {
+        return a > b ? a : b;
+    }
+
+    private function roundFloat(value as Float) as Number {
+        if (value >= 0.0) {
+            return (value + 0.5).toNumber();
+        }
+        return (value - 0.5).toNumber();
+    }
+
+    private function fitFont(
+        dc as Dc,
+        text as String,
+        maxWidth as Number,
+        preferred as Graphics.FontType,
+        fallback as Graphics.FontType
+    ) as Graphics.FontType {
+        if (dc.getTextWidthInPixels(text, preferred) <= maxWidth) {
+            return preferred;
+        }
+        return fallback;
     }
 
     // Blend fg into bg: fgPercent = 0 gives bg, 100 gives fg.

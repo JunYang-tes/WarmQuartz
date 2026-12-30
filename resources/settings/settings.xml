@@ -18,6 +18,7 @@
         <group id="Appearance" title="@Strings.GroupAppearance">
             <setting propertyKey="@Properties.AccentColor" title="@Strings.AccentColorTitle">
                 <settingConfig type="list">
+                    <listEntry value="0x11100C">@Strings.ColorInk</listEntry>
                     <listEntry value="0x2DE2C5">@Strings.ColorAurora</listEntry>
                     <listEntry value="0x7AA2FF">@Strings.ColorGlacier</listEntry>
                     <listEntry value="0xB388FF">@Strings.ColorViolet</listEntry>

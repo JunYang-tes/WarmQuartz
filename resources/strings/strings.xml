@@ -14,9 +14,10 @@
         <string id="ShowSecondsTitle">Show seconds</string>
         <string id="ShowStatsTitle">Show stats</string>
 
-        <string id="AccentColorTitle">Accent color</string>
+        <string id="AccentColorTitle">LCD ink color</string>
         <string id="BackgroundColorTitle">Background color</string>
 
+        <string id="ColorInk">Ink</string>
         <string id="ColorAurora">Aurora</string>
         <string id="ColorGlacier">Glacier</string>
         <string id="ColorViolet">Violet</string>

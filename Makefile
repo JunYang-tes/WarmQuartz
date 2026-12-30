@@ -28,6 +28,9 @@ endif
 ifeq ($(RELEASE),1)
 BUILD_ARGS += --release
 endif
+ifneq ($(filter command line environment,$(origin DEVICE)),)
+BUILD_ARGS += --device "$(DEVICE)"
+endif
 
 RUN_ARGS := --out "$(OUT)" --key "$(KEY)" --type-check "$(TYPE_CHECK)"
 ifneq ($(strip $(SDK)),)

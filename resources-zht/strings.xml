@@ -14,9 +14,10 @@
         <string id="ShowSecondsTitle">顯示秒數</string>
         <string id="ShowStatsTitle">顯示資料欄</string>
 
-        <string id="AccentColorTitle">強調色</string>
+        <string id="AccentColorTitle">LCD 墨色</string>
         <string id="BackgroundColorTitle">背景顏色</string>
 
+        <string id="ColorInk">墨色</string>
         <string id="ColorAurora">極光</string>
         <string id="ColorGlacier">冰川</string>
         <string id="ColorViolet">紫羅蘭</string>
