@@ -500,7 +500,7 @@ class WarmQuartzView extends WatchUi.WatchFace {
         var activityInfo = Activity.getActivityInfo();
 
         drawWeatherCell(dc);
-        drawCaloriesCell(dc, monitorInfo, activityInfo);
+        drawCaloriesCell(dc, monitorInfo);
         drawDateCell(dc);
 
         drawTime(dc, clock);
@@ -594,8 +594,7 @@ class WarmQuartzView extends WatchUi.WatchFace {
 
     private function drawCaloriesCell(
         dc as Dc,
-        monitorInfo as ActivityMonitor.Info,
-        activityInfo as Activity.Info
+        monitorInfo as ActivityMonitor.Info
     ) as Void {
         var colX = _panelX + _colW;
         var iconSize = pct(_panelW, 10);
@@ -606,8 +605,7 @@ class WarmQuartzView extends WatchUi.WatchFace {
         var iconY = _topRowY + pct(_topRowH, 16);
         drawFlame(dc, iconX, iconY, iconSize);
 
-        var activeText = formatCalories(getActiveCalories(activityInfo));
-        var totalText = formatCalories(getTotalCalories(monitorInfo));
+        var caloriesText = formatCalories(getTotalCalories(monitorInfo));
         var centerX = _panelX + (_panelW * 538) / 1000;
         var topY = _topRowY + pct(_topRowH, 25);
         var botY = _topRowY + pct(_topRowH, 76);
@@ -617,14 +615,14 @@ class WarmQuartzView extends WatchUi.WatchFace {
             centerX,
             topY,
             Graphics.FONT_XTINY,
-            activeText,
+            caloriesText,
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER
         );
         dc.drawText(
             centerX,
             botY,
             Graphics.FONT_XTINY,
-            totalText,
+            caloriesText,
             Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER
         );
     }
@@ -1120,14 +1118,6 @@ class WarmQuartzView extends WatchUi.WatchFace {
     }
 
     private function getTotalCalories(info as ActivityMonitor.Info) as Number {
-        var calories = info.calories;
-        if (calories != null) {
-            return calories as Number;
-        }
-        return 0;
-    }
-
-    private function getActiveCalories(info as Activity.Info) as Number {
         var calories = info.calories;
         if (calories != null) {
             return calories as Number;
