@@ -1,0 +1,6 @@
+{
+  "monkeyC.jungleFiles": "monkey.jungle",
+  "monkeyC.typeCheckLevel": "Strict",
+  "monkeyC.developerKeyPath": "${workspaceFolder}/developer_key.der",
+  "monkeyC.compilerWarnings": true
+}

@@ -1,0 +1,39 @@
+<resources>
+    <settings>
+        <group id="Display" title="@Strings.GroupDisplay">
+            <setting propertyKey="@Properties.TimeFormat" title="@Strings.TimeFormatTitle">
+                <settingConfig type="list">
+                    <listEntry value="0">@Strings.TimeFormatDevice</listEntry>
+                    <listEntry value="1">@Strings.TimeFormat24</listEntry>
+                    <listEntry value="2">@Strings.TimeFormat12</listEntry>
+                </settingConfig>
+            </setting>
+            <setting propertyKey="@Properties.ShowSeconds" title="@Strings.ShowSecondsTitle">
+                <settingConfig type="boolean"/>
+            </setting>
+            <setting propertyKey="@Properties.ShowStats" title="@Strings.ShowStatsTitle">
+                <settingConfig type="boolean"/>
+            </setting>
+        </group>
+        <group id="Appearance" title="@Strings.GroupAppearance">
+            <setting propertyKey="@Properties.AccentColor" title="@Strings.AccentColorTitle">
+                <settingConfig type="list">
+                    <listEntry value="0x2DE2C5">@Strings.ColorAurora</listEntry>
+                    <listEntry value="0x7AA2FF">@Strings.ColorGlacier</listEntry>
+                    <listEntry value="0xB388FF">@Strings.ColorViolet</listEntry>
+                    <listEntry value="0xFF8A65">@Strings.ColorSunset</listEntry>
+                    <listEntry value="0xFF6FB5">@Strings.ColorRose</listEntry>
+                    <listEntry value="0xB2FF59">@Strings.ColorLime</listEntry>
+                </settingConfig>
+            </setting>
+            <setting propertyKey="@Properties.BackgroundColor" title="@Strings.BackgroundColorTitle">
+                <settingConfig type="list">
+                    <listEntry value="0x000000">@Strings.ColorBlack</listEntry>
+                    <listEntry value="0x0B1220">@Strings.ColorMidnight</listEntry>
+                    <listEntry value="0x141414">@Strings.ColorCharcoal</listEntry>
+                    <listEntry value="0xFF0000">@Strings.ColorRed</listEntry>
+                </settingConfig>
+            </setting>
+        </group>
+    </settings>
+</resources>

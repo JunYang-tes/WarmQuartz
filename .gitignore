@@ -1,0 +1,14 @@
+# Build output
+bin/
+*.prg
+*.iq
+
+# Signing keys — never commit these
+*.der
+*.pem
+developer_key
+developer_key.*
+
+# Editor / OS noise
+.DS_Store
+Thumbs.db

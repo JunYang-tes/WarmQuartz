@@ -1,0 +1,36 @@
+<resources>
+    <strings>
+        <string id="AppName">Aurora Face</string>
+
+        <!-- Settings -->
+        <string id="GroupDisplay">Display</string>
+        <string id="GroupAppearance">Appearance</string>
+
+        <string id="TimeFormatTitle">Time format</string>
+        <string id="TimeFormatDevice">Follow watch</string>
+        <string id="TimeFormat24">24-hour</string>
+        <string id="TimeFormat12">12-hour</string>
+
+        <string id="ShowSecondsTitle">Show seconds</string>
+        <string id="ShowStatsTitle">Show stats</string>
+
+        <string id="AccentColorTitle">Accent color</string>
+        <string id="BackgroundColorTitle">Background color</string>
+
+        <string id="ColorAurora">Aurora</string>
+        <string id="ColorGlacier">Glacier</string>
+        <string id="ColorViolet">Violet</string>
+        <string id="ColorSunset">Sunset</string>
+        <string id="ColorRose">Rose</string>
+        <string id="ColorLime">Lime</string>
+        <string id="ColorBlack">Black</string>
+        <string id="ColorMidnight">Midnight</string>
+        <string id="ColorCharcoal">Charcoal</string>
+        <string id="ColorRed">Red</string>
+
+        <!-- On-screen labels (kept short for small screens) -->
+        <string id="LabelSteps">STEPS</string>
+        <string id="LabelHeartRate">HR</string>
+        <string id="LabelBattery">BAT</string>
+    </strings>
+</resources>

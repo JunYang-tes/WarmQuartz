@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="454" height="454" viewBox="0 0 454 454" role="img" aria-label="Aurora Face 表盘预览">
+  <title>Aurora Face 表盘预览</title>
+  <defs>
+    <radialGradient id="screen" cx="50%" cy="42%" r="68%">
+      <stop offset="0%" stop-color="#071019"/>
+      <stop offset="100%" stop-color="#000000"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Watch body -->
+  <circle cx="227" cy="227" r="227" fill="#000000"/>
+  <circle cx="227" cy="227" r="227" fill="url(#screen)"/>
+
+  <!-- Halos (accent blended into the background) -->
+  <circle cx="227" cy="227" r="154" fill="#2DE2C5" fill-opacity="0.05"/>
+  <circle cx="227" cy="227" r="104" fill="#2DE2C5" fill-opacity="0.10"/>
+
+  <!-- Step-goal ring: track, glow, progress (68% from 12 o'clock clockwise) -->
+  <g transform="rotate(-90 227 227)" fill="none" stroke-linecap="round">
+    <circle cx="227" cy="227" r="211" stroke="#2A3A46" stroke-width="6"/>
+    <circle cx="227" cy="227" r="211" stroke="#2DE2C5" stroke-opacity="0.32" stroke-width="12"
+            stroke-dasharray="901.5 1325.75"/>
+    <circle cx="227" cy="227" r="211" stroke="#2DE2C5" stroke-width="6"
+            stroke-dasharray="901.5 1325.75"/>
+  </g>
+
+  <!-- Date -->
+  <text x="227" y="127" text-anchor="middle" dominant-baseline="central"
+        font-family="-apple-system, 'Segoe UI', 'PingFang SC', 'Noto Sans', Roboto, Helvetica, Arial, sans-serif"
+        font-size="23" font-weight="600" letter-spacing="1.2">
+    <tspan fill="#2DE2C5">MON</tspan><tspan fill="#B8C6D4"> · DEC 28</tspan>
+  </text>
+
+  <!-- Time -->
+  <text x="227" y="216" text-anchor="middle" dominant-baseline="central"
+        font-family="-apple-system, 'Segoe UI', 'PingFang SC', 'Noto Sans', Roboto, Helvetica, Arial, sans-serif"
+        font-size="88" font-weight="300" letter-spacing="2" fill="#FFFFFF">10:09</text>
+
+  <!-- Seconds -->
+  <text x="227" y="270" text-anchor="middle" dominant-baseline="central"
+        font-family="-apple-system, 'Segoe UI', 'PingFang SC', 'Noto Sans', Roboto, Helvetica, Arial, sans-serif"
+        font-size="25" font-weight="600" letter-spacing="2" fill="#2DE2C5">36</text>
+
+  <!-- Divider -->
+  <line x1="191" y1="295" x2="263" y2="295" stroke="#1F9C8A" stroke-width="2" stroke-linecap="round"/>
+
+  <!-- Stats: steps / heart rate / battery -->
+  <g font-family="-apple-system, 'Segoe UI', 'PingFang SC', 'Noto Sans', Roboto, Helvetica, Arial, sans-serif"
+     text-anchor="middle">
+    <text x="132" y="325" dominant-baseline="central" font-size="33" font-weight="500" fill="#2DE2C5">8.4k</text>
+    <text x="227" y="325" dominant-baseline="central" font-size="33" font-weight="500" fill="#FFFFFF">62</text>
+    <text x="322" y="325" dominant-baseline="central" font-size="33" font-weight="500" fill="#FFFFFF">87%</text>
+
+    <text x="132" y="361" dominant-baseline="central" font-size="17" font-weight="600" letter-spacing="1.8" fill="#B8C6D4">STEPS</text>
+    <text x="227" y="361" dominant-baseline="central" font-size="17" font-weight="600" letter-spacing="1.8" fill="#B8C6D4">HR</text>
+    <text x="322" y="361" dominant-baseline="central" font-size="17" font-weight="600" letter-spacing="1.8" fill="#B8C6D4">BAT</text>
+  </g>
+</svg>

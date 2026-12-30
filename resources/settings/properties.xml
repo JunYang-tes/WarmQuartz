@@ -1,0 +1,10 @@
+<resources>
+    <properties>
+        <!-- 0 = follow watch, 1 = 24-hour, 2 = 12-hour -->
+        <property id="TimeFormat" type="number">0</property>
+        <property id="ShowSeconds" type="boolean">false</property>
+        <property id="ShowStats" type="boolean">true</property>
+        <property id="AccentColor" type="number">0x2DE2C5</property>
+        <property id="BackgroundColor" type="number">0xFF0000</property>
+    </properties>
+</resources>

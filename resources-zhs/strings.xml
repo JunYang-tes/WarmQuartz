@@ -1,0 +1,36 @@
+<resources>
+    <strings>
+        <string id="AppName">极光表盘</string>
+
+        <!-- Settings -->
+        <string id="GroupDisplay">显示</string>
+        <string id="GroupAppearance">外观</string>
+
+        <string id="TimeFormatTitle">时间格式</string>
+        <string id="TimeFormatDevice">跟随手表</string>
+        <string id="TimeFormat24">24 小时制</string>
+        <string id="TimeFormat12">12 小时制</string>
+
+        <string id="ShowSecondsTitle">显示秒数</string>
+        <string id="ShowStatsTitle">显示数据栏</string>
+
+        <string id="AccentColorTitle">强调色</string>
+        <string id="BackgroundColorTitle">背景颜色</string>
+
+        <string id="ColorAurora">极光</string>
+        <string id="ColorGlacier">冰川</string>
+        <string id="ColorViolet">紫罗兰</string>
+        <string id="ColorSunset">日落</string>
+        <string id="ColorRose">玫瑰</string>
+        <string id="ColorLime">青柠</string>
+        <string id="ColorBlack">纯黑</string>
+        <string id="ColorMidnight">午夜蓝</string>
+        <string id="ColorCharcoal">炭灰</string>
+        <string id="ColorRed">红色</string>
+
+        <!-- On-screen labels -->
+        <string id="LabelSteps">步数</string>
+        <string id="LabelHeartRate">心率</string>
+        <string id="LabelBattery">电量</string>
+    </strings>
+</resources>
