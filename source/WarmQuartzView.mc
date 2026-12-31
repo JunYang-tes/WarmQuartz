@@ -429,14 +429,14 @@ class WarmQuartzView extends WatchUi.WatchFace {
             return Graphics.createBufferedBitmap({
                 :width => _width,
                 :height => _height,
-                :palette => [_bgColor, 0x0C0C0B, 0x2F2C25, _lcdBgColor, _inkColor]
+                :palette => [_bgColor, 0x0C0C0B, _lcdBgColor, _inkColor]
             }).get() as Graphics.BufferedBitmap;
         }
         if (Graphics has :BufferedBitmap) {
             return new Graphics.BufferedBitmap({
                 :width => _width,
                 :height => _height,
-                :palette => [_bgColor, 0x0C0C0B, 0x2F2C25, _lcdBgColor, _inkColor]
+                :palette => [_bgColor, 0x0C0C0B, _lcdBgColor, _inkColor]
             });
         }
         return null;
@@ -450,15 +450,6 @@ class WarmQuartzView extends WatchUi.WatchFace {
         var bezelPad = maxInt(1, pct(_panelW, 1));
         dc.setColor(0x0C0C0B, 0x0C0C0B);
         dc.fillRoundedRectangle(
-            _panelX - bezelPad,
-            _panelY - bezelPad,
-            _panelW + 2 * bezelPad,
-            _panelH + 2 * bezelPad,
-            _panelRadius + bezelPad
-        );
-        dc.setColor(0x2F2C25, 0x0C0C0B);
-        dc.setPenWidth(1);
-        dc.drawRoundedRectangle(
             _panelX - bezelPad,
             _panelY - bezelPad,
             _panelW + 2 * bezelPad,
