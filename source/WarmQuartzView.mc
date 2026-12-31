@@ -117,7 +117,7 @@ class WarmQuartzView extends WatchUi.WatchFace {
     // Derived colors (recomputed whenever settings change).
     private var _lcdBgColor as Number = 0xEFE2B8;
     private var _inkColor as Number = 0x11100C;
-    private var _ghostColor as Number = 0xAAA855;
+    private var _ghostColor as Number = 0xC2B896;
     private var _ampmInactiveColor as Number = 0xC2B58C;
     private var _wordmarkColor as Number = 0xF5ECD6;
     private var _lowBatteryColor as Number = 0x9B2C1F;
@@ -193,7 +193,7 @@ class WarmQuartzView extends WatchUi.WatchFace {
         _inkColor = _accentColor;
         // Keep the unlit segments warm (olive-yellow) rather than neutral
         // grey, which reads as a pasted-on patch on the LCD palette.
-        _ghostColor = blendColor(_inkColor, _lcdBgColor, 34);
+        _ghostColor = blendColor(_inkColor, _lcdBgColor, 20);
         _ampmInactiveColor = blendColor(_inkColor, _lcdBgColor, 35);
     }
 
