@@ -469,9 +469,6 @@ class WarmQuartzView extends WatchUi.WatchFace {
         // Cream LCD panel.
         dc.setColor(_lcdBgColor, _lcdBgColor);
         dc.fillRoundedRectangle(_panelX, _panelY, _panelW, _panelH, _panelRadius);
-        dc.setColor(_inkColor, _lcdBgColor);
-        dc.setPenWidth(1);
-        dc.drawRoundedRectangle(_panelX, _panelY, _panelW, _panelH, _panelRadius);
 
         drawPanelGrid(dc);
     }
